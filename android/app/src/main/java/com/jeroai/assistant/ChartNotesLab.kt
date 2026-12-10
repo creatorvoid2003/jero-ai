@@ -123,6 +123,11 @@ fun ChartNotesLab(context: Context) {
                     if (note.levels.isNotBlank()) Text("Levels: ${note.levels}", color = Color.White, fontSize = 11.sp)
                     if (note.invalidation.isNotBlank()) Text("Invalidation: ${note.invalidation}", color = Color.White, fontSize = 11.sp)
                     Text(note.observation, color = Color.White, fontSize = 12.sp)
+                    TextButton(onClick = {
+                        notes = notes.filterNot { it.time == note.time }
+                        prefs.edit().putString("notes", encodeChartNotes(notes)).apply()
+                        status = "Chart observation deleted."
+                    }) { Text("DELETE THIS OBSERVATION") }
                 }
                 androidx.compose.material3.Divider(color = Color(0xFF9BAFC4).copy(alpha = 0.2f))
             }
