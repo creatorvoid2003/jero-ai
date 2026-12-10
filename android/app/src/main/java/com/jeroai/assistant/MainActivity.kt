@@ -347,6 +347,9 @@ private fun ScreenCapturePreview(context: Context) {
     val bitmap = remember(version) {
         if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
     }
+    DisposableEffect(bitmap) {
+        onDispose { bitmap?.recycle() }
+    }
     PanelCard("Last approved screen capture") {
         if (bitmap != null) {
             Image(
