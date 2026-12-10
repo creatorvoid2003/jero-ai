@@ -33,12 +33,13 @@ fun PaperTradingLab(context: Context) {
     var stop by remember { mutableStateOf("1.0950") }
     var target by remember { mutableStateOf("1.1100") }
     var outcome by remember { mutableStateOf("Win") }
+    var direction by remember { mutableStateOf("Long") }
     var records by remember { mutableStateOf(prefs.getString("records", "") ?: "") }
 
     val e = entry.toDoubleOrNull()
     val s = stop.toDoubleOrNull()
     val t = target.toDoubleOrNull()
-    val valid = e != null && s != null && t != null && e > 0 && s > 0 && t > 0 && e != s
+    val valid = e != null && s != null && t != null && e > 0 && s > 0 && t > 0 && e != s && if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val rMultiple = if (valid) abs(t!! - e!!) / abs(e!! - s!!) else null
     val lines = records.lines().filter { it.isNotBlank() }
     val wins = lines.count { it.startsWith("Win|") }
@@ -50,6 +51,11 @@ fun PaperTradingLab(context: Context) {
             Text("PAPER TRADING LAB", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text("Record hypothetical setups and review consistency. No live orders or real-money balances.", color = Color.White, fontSize = 12.sp)
             OutlinedTextField(symbol, { symbol = it }, label = { Text("Instrument / symbol") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Long", "Short").forEach { side ->
+                    FilterChip(selected = direction == side, onClick = { direction = side }, label = { Text(side) })
+                }
+            }
             OutlinedTextField(setup, { setup = it }, label = { Text("Setup and reason") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             OutlinedTextField(entry, { entry = it }, label = { Text("Example entry price") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             OutlinedTextField(stop, { stop = it }, label = { Text("Example invalidation / stop level") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -75,6 +81,7 @@ fun PaperTradingLab(context: Context) {
                         val line = listOf(
                             outcome,
                             symbol.trim().replace("|", "/"),
+                            direction,
                             setup.trim().replace("|", "/").replace("\n", " "),
                             String.format(Locale.US, "%.2fR", realizedR)
                         ).joinToString("|")
