@@ -35,12 +35,12 @@ private fun parseCandles(context: Context, uri: Uri): List<Candle> {
     if (closeIndex < 0) return emptyList()
     return rows.drop(1).mapNotNull { line ->
         val columns = line.split(",")
-        columns.getOrNull(closeIndex)?.trim()?.toDoubleOrNull()?.takeIf { it > 0 }?.let(::Candle)
+        columns.getOrNull(closeIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let(::Candle)
     }.take(10000)
 }
 
 internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePercent: Double): BacktestSummary? {
-    if (fast < 2 || slow <= fast || candles.size <= slow + 2 || feePercent < 0) return null
+    if (fast < 2 || slow <= fast || candles.size <= slow + 2 || !feePercent.isFinite() || feePercent !in 0.0..10.0) return null
     var position = false
     var entry = 0.0
     var equity = 1.0
