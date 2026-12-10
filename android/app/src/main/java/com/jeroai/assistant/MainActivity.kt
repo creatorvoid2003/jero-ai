@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -104,8 +105,8 @@ private fun OverviewCard() {
         Text("Your analysis workspace is ready.", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text("Market data is not connected yet. For now, use manual chart observations and the risk calculator.", color = Muted, fontSize = 12.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("Analysis", color = Muted, fontSize = 10.sp); Text("Planned", color = Accent, fontSize = 10.sp) }
-            Column { Text("Paper trading", color = Muted, fontSize = 10.sp); Text("Planned", color = Accent, fontSize = 10.sp) }
+            Column { Text("Learning", color = Muted, fontSize = 10.sp); Text("Available", color = Accent, fontSize = 10.sp) }
+            Column { Text("Paper lab", color = Muted, fontSize = 10.sp); Text("Available", color = Accent, fontSize = 10.sp) }
             Column { Text("Execution", color = Muted, fontSize = 10.sp); Text("Manual only", color = Accent, fontSize = 10.sp) }
         }
     }
@@ -127,10 +128,10 @@ private fun WatchlistCard() {
 @Composable
 private fun FeatureList() {
     PanelCard("Trading toolkit") {
-        listOf("Market structure and trend analysis", "Support and resistance mapping", "Indicator and chart workspace", "Strategy backtesting", "Paper trading and trade journal", "Performance and discipline review").forEach { name ->
+        listOf("Offline market concepts and learning coach", "Educational risk/reward calculator", "Local simulated trade journal", "Long/short paper-trade examples", "CSV moving-average historical simulation", "User-approved private screen capture").forEach { name ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(name, fontSize = 12.sp)
-                Text("Planned", color = Accent, fontSize = 9.sp)
+                Text("Available", color = Accent, fontSize = 9.sp)
             }
         }
     }
@@ -258,6 +259,13 @@ private fun ScreenCaptureControl(context: Context) {
 private fun ScreenCapturePreview(context: Context) {
     val file = remember(context) { java.io.File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
     var version by remember { mutableLongStateOf(file.lastModified()) }
+    LaunchedEffect(file) {
+        while (true) {
+            delay(5000)
+            val updated = file.lastModified()
+            if (updated != version) version = updated
+        }
+    }
     val bitmap = remember(version) {
         if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
     }
