@@ -102,8 +102,16 @@ class ScreenCaptureService : Service() {
                         }
 
                         val file = File(filesDir, SCREENSHOT_FILE)
-                        FileOutputStream(file).use { output ->
-                            screenshot.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                        val tempFile = File(filesDir, "$SCREENSHOT_FILE.tmp")
+                        FileOutputStream(tempFile).use { output ->
+                            val encoded = screenshot.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                            output.flush()
+                            if (!encoded) throw IllegalStateException("JPEG encoding failed.")
+                        }
+                        if (file.exists() && !file.delete()) throw IllegalStateException("Could not replace the previous screenshot.")
+                        if (!tempFile.renameTo(file)) {
+                            tempFile.delete()
+                            throw IllegalStateException("Could not finalize the new screenshot.")
                         }
                         screenshot.recycle()
                         lastSavedAt = now
