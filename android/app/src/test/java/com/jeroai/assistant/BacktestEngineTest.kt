@@ -34,6 +34,17 @@ class BacktestEngineTest {
     }
 
     @Test
+    fun rsiBacktestReturnsBoundedPerformanceMetrics() {
+        val result = runRsiBacktest(sample, 3, 0.05)
+        assertNotNull(result)
+        assertTrue(result!!.winRatePercent in 0.0..100.0)
+        assertTrue(result.averageTradePercent.isFinite())
+        assertTrue(result.maxDrawdown >= 0.0)
+        assertNull(runRsiBacktest(sample, 0, 0.05))
+        assertNull(runRsiBacktest(sample, 3, Double.NaN))
+    }
+
+    @Test
     fun rejectsNegativeAndNonFiniteFees() {
         assertNull(runSmaBacktest(sample, 2, 3, -0.01))
         assertNull(runSmaBacktest(sample, 2, 3, Double.NaN))
