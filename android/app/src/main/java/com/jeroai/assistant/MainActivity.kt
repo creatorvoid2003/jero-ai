@@ -262,8 +262,17 @@ private fun OverlayControl(context: Context) {
 
 @Composable
 private fun ScreenCaptureControl(context: Context) {
+    val sharePrefs = remember(context) { context.getSharedPreferences(ScreenCaptureService.SHARE_STATE_PREFS, Context.MODE_PRIVATE) }
+    var sharing by remember { mutableStateOf(sharePrefs.getBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false)) }
     var status by remember { mutableStateOf("Screen sharing is off. Start a session to capture automatically after approval.") }
     val manager = remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+
+    LaunchedEffect(sharePrefs) {
+        while (true) {
+            sharing = sharePrefs.getBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false)
+            delay(1500)
+        }
+    }
 
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
@@ -272,7 +281,7 @@ private fun ScreenCaptureControl(context: Context) {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
-            status = "Screen sharing started. JERO saves a new screenshot every 15 seconds for up to 10 minutes. Stop it from the notification."
+            status = "Screen-sharing request sent. The session will appear here when Android starts it."
         } else {
             status = "Screen sharing was cancelled. Nothing was captured."
         }
@@ -288,14 +297,17 @@ private fun ScreenCaptureControl(context: Context) {
 
     Button(
         onClick = {
-            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (sharing) {
+                context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+                status = "Stop requested. The capture session is ending."
+            } else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else beginCapture()
         },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("START AUTOMATIC SCREENSHOTS") }
-    Text(status, color = Muted, fontSize = 11.sp)
-    Text("This captures the full visible screen, not only the chart. Hide account balances, names and other private details first. Screenshots stay on this phone unless you separately confirm a chart review upload. Use the persistent notification to stop sharing.", color = Muted, fontSize = 10.sp)
+    ) { Text(if (sharing) "STOP SCREEN SHARING" else "START AUTOMATIC SCREENSHOTS") }
+    Text(if (sharing) "Screen sharing is active. One screenshot is saved every 15 seconds; the session ends automatically after 10 minutes." else status, color = Muted, fontSize = 11.sp)
+    Text("This captures the full visible screen, not only the chart. Hide account balances, names and other private details first. Screenshots stay on this phone unless you separately confirm a chart review upload. Stop sharing here or from the persistent notification.", color = Muted, fontSize = 10.sp)
 }
 
 
