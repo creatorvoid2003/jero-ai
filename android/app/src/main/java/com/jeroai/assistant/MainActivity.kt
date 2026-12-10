@@ -251,7 +251,7 @@ private fun ScreenCaptureControl(context: Context) {
 
 @Composable
 private fun ScreenCapturePreview(context: Context) {
-    val file = remember(context) { java.io.File(context.filesDir, "last_shared_screen.png") }
+    val file = remember(context) { java.io.File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
     var version by remember { mutableLongStateOf(file.lastModified()) }
     val bitmap = remember(version) {
         if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
