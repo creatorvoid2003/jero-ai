@@ -1,6 +1,12 @@
 package com.jeroai.assistant
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +51,8 @@ private fun TradingDesk(context: Context) {
                 Text("Trading Desk", fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Study the market. Test your plan. You control every decision.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
+                OverlayControl(context)
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Overview", "Risk Lab", "Journal").forEach { tab ->
                         FilterChip(selected = page == tab, onClick = { page = tab }, label = { Text(tab) })
@@ -183,4 +191,27 @@ private fun Journal(context: Context) {
         Text(if (entries.isBlank()) "No journal entries yet." else entries, fontSize = 12.sp)
         TextButton(onClick = { entries = ""; prefs.edit().remove("entries").apply() }) { Text("Clear journal") }
     }
+}
+
+@Composable
+private fun OverlayControl(context: Context) {
+    var allowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        allowed = Settings.canDrawOverlays(context)
+        if (allowed) {
+            val service = Intent(context, FloatingAssistantService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
+        }
+    }
+    Button(onClick = {
+        if (Settings.canDrawOverlays(context)) {
+            val service = Intent(context, FloatingAssistantService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
+        } else {
+            launcher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+        }
+    }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (allowed) "START FLOATING COMPANION" else "ENABLE FLOATING COMPANION")
+    }
+    Text("Android will ask you to grant display-over-other-apps permission. You can revoke it in Settings.", color = Muted, fontSize = 11.sp)
 }
