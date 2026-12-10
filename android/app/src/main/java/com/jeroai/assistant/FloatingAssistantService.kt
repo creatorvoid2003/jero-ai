@@ -46,6 +46,10 @@ class FloatingAssistantService : Service() {
         if (Settings.canDrawOverlays(this)) showBubble() else stopSelf()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_NOT_STICKY
+    }
+
     private fun overlayParams(width: Int, height: Int): WindowManager.LayoutParams {
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
