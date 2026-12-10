@@ -13,6 +13,8 @@ Version 0.3.1 is an early trading-desk foundation.
 Implemented:
 - Dark trading-desk home screen with Overview, Risk Lab and Journal sections.
 - Educational risk/reward calculator using user-entered simulation values.
+- Offline learning coach with a small built-in library covering market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
+- Local paper-trading lab with long/short example validation, hypothetical R-multiple calculations, outcome records and basic review counts.
 - Local paper-trade journal stored in app-private preferences.
 - User-enabled floating bubble and companion panel, with an explicit stop control.
 - Android MediaProjection screen-sharing session, started only after the Android system consent prompt.
@@ -23,7 +25,7 @@ Implemented:
 Not yet implemented:
 - AI chart interpretation and a connected online AI service.
 - Verified live market data and source/staleness indicators.
-- Full paper-trading simulator, strategy backtesting and performance analytics.
+- Full strategy backtesting and expanded performance analytics.
 - Searchable knowledge base, document import and learning resources.
 - Automated screenshot preview refresh and chart-specific cropping/OCR.
 - Device-level runtime verification on supported phones.
