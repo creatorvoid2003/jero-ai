@@ -27,7 +27,7 @@ import kotlin.math.abs
 internal data class Candle(val close: Double)
 internal data class BacktestSummary(val trades: Int, val wins: Int, val losses: Int, val netPercent: Double, val maxDrawdown: Double)
 
-private fun parseCandles(context: Context, uri: Uri): List<Candle> {
+internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
     val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLines() } ?: return emptyList()
     if (rows.size < 4) return emptyList()
     val header = rows.first().split(",").map { it.trim().lowercase() }
