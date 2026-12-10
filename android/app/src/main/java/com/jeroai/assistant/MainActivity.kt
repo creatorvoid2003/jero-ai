@@ -1,8 +1,11 @@
 package com.jeroai.assistant
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.util.Base64
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
 private data class Feature(val name: String, val description: String, val state: String)
 
 private val features = listOf(
-    Feature("Floating assistant bubble", "Reach JERO AI above other apps.", "Planned"),
+    Feature("Floating assistant bubble", "A movable bubble that opens above other apps.", "In progress"),
     Feature("Offline AI chat", "Chat with an on-device model without internet.", "Planned"),
     Feature("Persistent local memory", "Save and manage notes on this device.", "Working"),
     Feature("Voice interaction", "Speak to JERO AI and hear responses.", "Planned"),
@@ -105,9 +108,14 @@ private fun JeroHome(context: Context) {
                         Spacer(Modifier.height(12.dp))
                         Text("JERO is being prepared for this device.", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
-                        Text("Local memory is now available. Offline AI and device integrations will be added in later stages.", color = Muted, fontSize = 13.sp)
+                        Text("Local memory is available. The floating assistant is being added; offline AI will follow after device testing.", color = Muted, fontSize = 13.sp)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text("FLOATING ASSISTANT", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
+            }
+            item { OverlayLaunchCard(context) }
+            item {
                 Spacer(Modifier.height(8.dp))
                 Text("LOCAL MEMORY", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
             }
@@ -119,7 +127,42 @@ private fun JeroHome(context: Context) {
             items(features) { feature -> FeatureCard(feature) }
             item {
                 Spacer(Modifier.height(12.dp))
-                Text("JERO AI • VERSION 0.2.0", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 28.dp))
+                Text("JERO AI • VERSION 0.3.0", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 28.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverlayLaunchCard(context: Context) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Use JERO over other apps", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("Android requires you to grant display-over-other-apps permission. You can turn the assistant off by closing its panel.", color = Muted, fontSize = 12.sp)
+            Button(
+                onClick = {
+                    if (Settings.canDrawOverlays(context)) {
+                        val intent = Intent(context, FloatingAssistantService::class.java)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            context.startForegroundService(intent)
+                        } else {
+                            context.startService(intent)
+                        }
+                    } else {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                        context.startActivity(intent)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (Settings.canDrawOverlays(context)) "Start floating assistant" else "Grant overlay permission")
             }
         }
     }
