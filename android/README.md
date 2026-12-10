@@ -8,7 +8,7 @@ JERO AI is an educational market-analysis and paper-trading companion. It does n
 
 ## Current development release
 
-Version 0.3.4.
+Version 0.3.5.
 
 Implemented in the Android client:
 - Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
@@ -23,6 +23,7 @@ Implemented in the Android client:
 - Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
 - Optional one-time screenshot submission for chart explanation, only after an explicit confirmation dialog. Screenshot size is limited and the user is warned to hide account/personal information.
 - Configurable HTTPS market-data client. Quotes are shown only when the backend returns valid prices, a provider name and an ISO-8601 timestamp; stale timestamps are flagged.
+- Manual device dashboard showing system-reported physical RAM, storage and battery snapshots; no continuous monitoring or device identifiers.
 
 Not yet connected or verified:
 - A real online AI provider/backend. The client needs an HTTPS endpoint that implements the contract below.
