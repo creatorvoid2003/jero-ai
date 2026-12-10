@@ -14,6 +14,10 @@ import java.io.File
 import java.io.ByteArrayOutputStream
 
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -89,6 +93,11 @@ fun OnlineAiLab(context: Context) {
     var confirmChartUpload by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val screenshotFile = androidx.compose.runtime.remember(context) { File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) draft = (draft + " " + spoken).trim().take(4000)
+        else status = "No speech text was returned. You can type your question instead."
+    }
 
     androidx.compose.material3.Card(
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF122033)),
@@ -137,6 +146,18 @@ fun OnlineAiLab(context: Context) {
                     fontSize = 12.sp
                 )
             }
+            androidx.compose.material3.Button(
+                onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your educational question")
+                    }
+                    runCatching { voiceLauncher.launch(intent) }
+                        .onFailure { status = "Voice input is unavailable on this phone. You can type your question." }
+                },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) { androidx.compose.material3.Text("DICTATE QUESTION") }
+            androidx.compose.material3.Text("Voice input starts only when you tap this button and Android opens its speech recognizer. JERO does not listen in the background.", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp)
             androidx.compose.material3.OutlinedTextField(
                 value = draft,
                 onValueChange = { if (it.length <= 4000) draft = it },
