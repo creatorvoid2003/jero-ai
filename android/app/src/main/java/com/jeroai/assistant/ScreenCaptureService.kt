@@ -29,7 +29,6 @@ class ScreenCaptureService : Service() {
     private var thread: HandlerThread? = null
     private var stopping = false
     private var lastSavedAt = 0L
-    private var startedAt = 0L
     private val handler by lazy { Handler(mainLooper) }
 
     private val sessionTimeout = Runnable {
@@ -53,7 +52,12 @@ class ScreenCaptureService : Service() {
         }
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java) else intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+        val data = if (Build.VERSION.SDK_INT >= 33) {
+            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+        }
         if (resultCode != android.app.Activity.RESULT_OK || data == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -63,12 +67,17 @@ class ScreenCaptureService : Service() {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, data)
             val metrics = resources.displayMetrics
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
+            val screenWidth = metrics.widthPixels
+            val screenHeight = metrics.heightPixels
             val density = metrics.densityDpi
+
+            // Downscale the virtual display itself to reduce ImageReader and bitmap memory use.
+            val captureWidth = minOf(screenWidth, MAX_IMAGE_WIDTH)
+            val captureHeight = (screenHeight * (captureWidth.toFloat() / screenWidth)).toInt().coerceAtLeast(1)
+
             thread = HandlerThread("JeroScreenCapture").also { it.start() }
             val captureHandler = Handler(thread!!.looper)
-            reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+            reader = ImageReader.newInstance(captureWidth, captureHeight, PixelFormat.RGBA_8888, 2)
 
             projection?.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
@@ -81,44 +90,49 @@ class ScreenCaptureService : Service() {
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                 try {
                     val now = SystemClock.elapsedRealtime()
-                    // Keep only the latest screenshot and update it every 15 seconds.
                     if (now - lastSavedAt >= CAPTURE_INTERVAL_MS) {
                         val plane = image.planes[0]
-                        val buffer = plane.buffer
-                        val pixelStride = plane.pixelStride
-                        val rowStride = plane.rowStride
-                        val paddedWidth = rowStride / pixelStride
+                        val paddedWidth = plane.rowStride / plane.pixelStride
                         val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-                        padded.copyPixelsFromBuffer(buffer)
-                        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-                        padded.recycle()
+                        padded.copyPixelsFromBuffer(plane.buffer)
+                        val screenshot = if (paddedWidth == image.width) {
+                            padded
+                        } else {
+                            Bitmap.createBitmap(padded, 0, 0, image.width, image.height).also { padded.recycle() }
+                        }
 
-                        val saved = if (cropped.width > MAX_IMAGE_WIDTH) {
-                            val scaledHeight = (cropped.height * (MAX_IMAGE_WIDTH.toFloat() / cropped.width)).toInt().coerceAtLeast(1)
-                            Bitmap.createScaledBitmap(cropped, MAX_IMAGE_WIDTH, scaledHeight, true).also { cropped.recycle() }
-                        } else cropped
-
-                        val file = File(filesDir, "last_shared_screen.png")
-                        FileOutputStream(file).use { saved.compress(Bitmap.CompressFormat.PNG, 90, it) }
-                        saved.recycle()
+                        val file = File(filesDir, SCREENSHOT_FILE)
+                        FileOutputStream(file).use { output ->
+                            screenshot.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                        }
+                        screenshot.recycle()
                         lastSavedAt = now
                         handler.post {
-                            val manager = getSystemService(NotificationManager::class.java)
-                            manager.notify(NOTIFICATION_ID, notification("Latest chart screenshot saved. Sharing is still active."))
+                            getSystemService(NotificationManager::class.java).notify(
+                                NOTIFICATION_ID,
+                                notification("Latest screenshot saved privately. Sharing is still active.")
+                            )
                         }
                     }
                 } catch (_: Exception) {
-                    handler.post { Toast.makeText(this, "Could not save the screen image.", Toast.LENGTH_SHORT).show() }
+                    handler.post {
+                        Toast.makeText(this, "Could not save the screen image.", Toast.LENGTH_SHORT).show()
+                    }
                 } finally {
                     image.close()
                 }
             }, captureHandler)
 
             display = projection?.createVirtualDisplay(
-                "JERO-user-approved-screen-share", width, height, density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, captureHandler
+                "JERO-user-approved-screen-share",
+                captureWidth,
+                captureHeight,
+                density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                reader!!.surface,
+                null,
+                captureHandler
             )
-            startedAt = SystemClock.elapsedRealtime()
             lastSavedAt = 0L
             handler.postDelayed(sessionTimeout, MAX_SESSION_MS)
         } catch (_: Exception) {
@@ -136,7 +150,9 @@ class ScreenCaptureService : Service() {
         }
         val stopIntent = Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP)
         val stopPendingIntent = PendingIntent.getService(
-            this, 44, stopIntent,
+            this,
+            44,
+            stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
@@ -176,9 +192,11 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "jero_result_code"
         const val EXTRA_RESULT_DATA = "jero_result_data"
         const val ACTION_STOP = "com.jeroai.assistant.STOP_SCREEN_SHARE"
+        const val SCREENSHOT_FILE = "last_shared_screen.jpg"
         private const val NOTIFICATION_ID = 43
         private const val CAPTURE_INTERVAL_MS = 15_000L
         private const val MAX_SESSION_MS = 10 * 60 * 1000L
-        private const val MAX_IMAGE_WIDTH = 1280
+        private const val MAX_IMAGE_WIDTH = 960
+        private const val JPEG_QUALITY = 78
     }
 }
