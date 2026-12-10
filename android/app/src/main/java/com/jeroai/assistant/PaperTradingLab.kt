@@ -33,6 +33,7 @@ fun PaperTradingLab(context: Context) {
     var stop by remember { mutableStateOf("1.0950") }
     var target by remember { mutableStateOf("1.1100") }
     var outcome by remember { mutableStateOf("Win") }
+    var actualRText by remember { mutableStateOf("1.50") }
     var direction by remember { mutableStateOf("Long") }
     var records by remember { mutableStateOf(prefs.getString("records", "") ?: "") }
 
@@ -61,6 +62,13 @@ fun PaperTradingLab(context: Context) {
     val closedCount = wins + losses + breakeven
     val winRate = if (closedCount > 0) wins.toDouble() / closedCount * 100.0 else 0.0
     val validRMultiple = rMultiple != null && rMultiple.isFinite() && rMultiple in 0.0..1000.0
+    val actualR = actualRText.toDoubleOrNull()
+    val validActualR = actualR != null && actualR.isFinite() && kotlin.math.abs(actualR) <= 1000.0 &&
+        when (outcome) {
+            "Win" -> actualR > 0.0
+            "Loss" -> actualR < 0.0
+            else -> actualR == 0.0
+        }
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122033)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -78,8 +86,15 @@ fun PaperTradingLab(context: Context) {
             OutlinedTextField(target, { target = it }, label = { Text("Example target level") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Win", "Loss", "Break-even").forEach { value ->
-                    FilterChip(selected = outcome == value, onClick = { outcome = value }, label = { Text(value) })
+                    FilterChip(selected = outcome == value, onClick = {
+                        outcome = value
+                        actualRText = when (value) { "Win" -> "1.50"; "Loss" -> "-1.00"; else -> "0.00" }
+                    }, label = { Text(value) })
                 }
+            }
+            OutlinedTextField(actualRText, { actualRText = it }, label = { Text("Actual simulated result (R)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            if (!validActualR) {
+                Text("Enter a finite result consistent with the selected outcome: positive for Win, negative for Loss, or zero for Break-even.", color = Color(0xFFFFB4AB), fontSize = 11.sp)
             }
             if (valid && validRMultiple && rMultiple != null) {
                 Text("Example reward-to-risk: 1 : " + String.format(Locale.US, "%.2f", rMultiple), color = Color(0xFF48D7C1), fontWeight = FontWeight.SemiBold)
@@ -88,25 +103,20 @@ fun PaperTradingLab(context: Context) {
             }
             Button(
                 onClick = {
-                    if (valid && validRMultiple && symbol.isNotBlank() && setup.isNotBlank() && rMultiple != null) {
-                        val realizedR = when (outcome) {
-                            "Win" -> rMultiple
-                            "Loss" -> -1.0
-                            else -> 0.0
-                        }
+                    if (valid && validRMultiple && validActualR && symbol.isNotBlank() && setup.isNotBlank() && actualR != null) {
                         val line = listOf(
                             outcome,
                             symbol.trim().replace("|", "/"),
                             direction,
                             setup.trim().replace("|", "/").replace("\n", " "),
-                            String.format(Locale.US, "%.2fR", realizedR)
+                            String.format(Locale.US, "%.2fR", actualR)
                         ).joinToString("|")
                         records = (listOf(line) + lines).take(100).joinToString("\n")
                         prefs.edit().putString("records", records).apply()
                         setup = ""
                     }
                 },
-                enabled = valid && validRMultiple && symbol.isNotBlank() && setup.isNotBlank(),
+                enabled = valid && validRMultiple && validActualR && symbol.isNotBlank() && setup.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("SAVE SIMULATED RESULT") }
 
