@@ -102,7 +102,7 @@ fun OnlineAiLab(context: Context) {
             androidx.compose.material3.Text("Connect to a backend you control. Provider credentials belong on that server, never in this APK.", color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp)
             androidx.compose.material3.OutlinedTextField(
                 value = endpoint,
-                onValueChange = { endpoint = it },
+                onValueChange = { if (it.length <= 500) endpoint = it },
                 label = { androidx.compose.material3.Text("HTTPS AI backend URL") },
                 placeholder = { androidx.compose.material3.Text("https://your-domain.example/chat") },
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
@@ -122,6 +122,13 @@ fun OnlineAiLab(context: Context) {
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth()
             ) { androidx.compose.material3.Text("SAVE BACKEND URL") }
             androidx.compose.material3.Text(status, color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 11.sp)
+            androidx.compose.material3.TextButton(onClick = {
+                endpoint = ""
+                savedEndpoint = ""
+                prefs.edit().remove("ai_endpoint").apply()
+                status = "AI backend URL cleared from this phone."
+            }, enabled = savedEndpoint.isNotBlank()) { androidx.compose.material3.Text("CLEAR AI BACKEND URL") }
+            androidx.compose.material3.TextButton(onClick = { messages.clear() }, enabled = messages.isNotEmpty()) { androidx.compose.material3.Text("CLEAR CHAT") }
             androidx.compose.material3.Divider(color = androidx.compose.ui.graphics.Color(0xFF9BAFC4).copy(alpha = 0.25f))
             messages.takeLast(12).forEach { message ->
                 androidx.compose.material3.Text(
@@ -132,7 +139,7 @@ fun OnlineAiLab(context: Context) {
             }
             androidx.compose.material3.OutlinedTextField(
                 value = draft,
-                onValueChange = { draft = it },
+                onValueChange = { if (it.length <= 4000) draft = it },
                 label = { androidx.compose.material3.Text("Ask an educational question") },
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 minLines = 2
