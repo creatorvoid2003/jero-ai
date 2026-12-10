@@ -8,11 +8,11 @@ JERO AI is an educational market-analysis and paper-trading companion. It does n
 
 ## Current development release
 
-Version 0.5.0.
+Version 0.5.1.
 
 Implemented in the Android client:
 - Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
-- Educational risk/reward calculator using hypothetical values.
+- Educational risk/reward calculator using hypothetical values, with a clearly qualified theoretical unit estimate and illustrative reward amount.
 - Local journal and long/short paper-trade examples stored in app-private preferences, with bounded history, win rate, total/average R and observed drawdown summaries.
 - Offline learning library for market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
 - Local CSV moving-average crossover backtest using close prices, configurable periods and an assumed fee per side. Reports closed trades, wins/losses, hypothetical net change and closed-trade drawdown.
