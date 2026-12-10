@@ -1,6 +1,7 @@
 package com.jeroai.assistant
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +21,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -54,6 +58,7 @@ private fun TradingDesk(context: Context) {
                 Spacer(Modifier.height(14.dp))
                 OverlayControl(context)
                 ScreenCaptureControl(context)
+                ScreenCapturePreview(context)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Overview", "Risk Lab", "Journal").forEach { tab ->
@@ -241,4 +246,34 @@ private fun ScreenCaptureControl(context: Context) {
     ) { Text("SHARE SCREEN • CAPTURE ONCE") }
     Text(status, color = Muted, fontSize = 11.sp)
     Text("Android shows its own screen-sharing prompt. This first version saves one image privately on this phone; it does not upload or continuously record.", color = Muted, fontSize = 10.sp)
+}
+
+
+@Composable
+private fun ScreenCapturePreview(context: Context) {
+    val file = remember(context) { java.io.File(context.filesDir, "last_shared_screen.png") }
+    var version by remember { mutableLongStateOf(file.lastModified()) }
+    val bitmap = remember(version) {
+        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+    }
+    PanelCard("Last approved screen capture") {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Preview of the last screen image you approved",
+                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                contentScale = ContentScale.Fit
+            )
+            Text("Stored privately inside JERO AI on this phone.", color = Muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { version = file.lastModified() }) { Text("REFRESH") }
+                TextButton(onClick = {
+                    file.delete()
+                    version = 0L
+                }) { Text("DELETE IMAGE") }
+            }
+        } else {
+            Text("No screenshot saved yet. Approve a one-time screen capture to preview it here.", color = Muted, fontSize = 12.sp)
+        }
+    }
 }
