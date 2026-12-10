@@ -43,10 +43,24 @@ fun PaperTradingLab(context: Context) {
         e.isFinite() && s.isFinite() && t.isFinite() && e > 0 && s > 0 && t > 0 &&
         if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val rMultiple = if (valid) abs(t!! - e!!) / abs(e!! - s!!) else null
-    val lines = records.lines().filter { it.isNotBlank() }
+    val lines = records.lines().filter { it.isNotBlank() }.take(100)
     val wins = lines.count { it.startsWith("Win|") }
     val losses = lines.count { it.startsWith("Loss|") }
     val breakeven = lines.count { it.startsWith("Break-even|") }
+    val realizedR = lines.mapNotNull { line -> line.split("|").lastOrNull()?.removeSuffix("R")?.toDoubleOrNull()?.takeIf { it.isFinite() } }
+    val totalR = realizedR.sum()
+    val expectancyR = if (realizedR.isNotEmpty()) realizedR.average() else 0.0
+    var cumulativeR = 0.0
+    var peakR = 0.0
+    var maxDrawdownR = 0.0
+    realizedR.reversed().forEach { value ->
+        cumulativeR += value
+        peakR = maxOf(peakR, cumulativeR)
+        maxDrawdownR = maxOf(maxDrawdownR, peakR - cumulativeR)
+    }
+    val closedCount = wins + losses + breakeven
+    val winRate = if (closedCount > 0) wins.toDouble() / closedCount * 100.0 else 0.0
+    val validRMultiple = rMultiple != null && rMultiple.isFinite() && rMultiple in 0.0..1000.0
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122033)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -67,14 +81,14 @@ fun PaperTradingLab(context: Context) {
                     FilterChip(selected = outcome == value, onClick = { outcome = value }, label = { Text(value) })
                 }
             }
-            if (valid && rMultiple != null) {
+            if (valid && validRMultiple && rMultiple != null) {
                 Text("Example reward-to-risk: 1 : " + String.format(Locale.US, "%.2f", rMultiple), color = Color(0xFF48D7C1), fontWeight = FontWeight.SemiBold)
             } else {
-                Text("Enter positive numbers; entry and stop must differ.", color = Color(0xFFFFB4AB), fontSize = 11.sp)
+                Text("Check positive finite prices, correct long/short stop and target placement, and a valid reward-to-risk calculation.", color = Color(0xFFFFB4AB), fontSize = 11.sp)
             }
             Button(
                 onClick = {
-                    if (valid && symbol.isNotBlank() && setup.isNotBlank() && rMultiple != null) {
+                    if (valid && validRMultiple && symbol.isNotBlank() && setup.isNotBlank() && rMultiple != null) {
                         val realizedR = when (outcome) {
                             "Win" -> rMultiple
                             "Loss" -> -1.0
@@ -92,7 +106,7 @@ fun PaperTradingLab(context: Context) {
                         setup = ""
                     }
                 },
-                enabled = valid && symbol.isNotBlank() && setup.isNotBlank(),
+                enabled = valid && validRMultiple && symbol.isNotBlank() && setup.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("SAVE SIMULATED RESULT") }
 
@@ -102,7 +116,9 @@ fun PaperTradingLab(context: Context) {
                 Text("Losses: $losses", color = Color(0xFFFFB4AB), fontSize = 12.sp)
                 Text("Break-even: $breakeven", color = Color.White, fontSize = 12.sp)
             }
-            Text("Saved examples: ${lines.size}", color = Color.White, fontSize = 12.sp)
+            Text("Closed simulations: $closedCount • Win rate: ${String.format(Locale.US, "%.1f", winRate)}%", color = Color.White, fontSize = 12.sp)
+            Text("Total result: ${String.format(Locale.US, "%.2f", totalR)}R • Average result: ${String.format(Locale.US, "%.2f", expectancyR)}R", color = Color(0xFF48D7C1), fontSize = 12.sp)
+            Text("Observed drawdown: ${String.format(Locale.US, "%.2f", maxDrawdownR)}R • Saved examples: ${lines.size}", color = Color.White, fontSize = 12.sp)
             lines.take(10).forEach { line ->
                 val parts = line.split("|")
                 Text(parts.joinToString(" • "), color = Color(0xFFCBD5E1), fontSize = 11.sp)
