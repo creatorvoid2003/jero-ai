@@ -179,7 +179,7 @@ private fun RiskLab() {
             Text("Reward-to-risk ratio: 1 : " + String.format(Locale.US, "%.2f", rr), fontWeight = FontWeight.SemiBold)
             Text("Price distance to stop: " + String.format(Locale.US, "%.6f", kotlin.math.abs(e!! - s!!)), color = Muted, fontSize = 12.sp)
         } else {
-            Text("Enter positive numbers. Risk must be between 0 and 100%, and entry must differ from stop.", color = Muted, fontSize = 12.sp)
+            Text("Check positive finite values, risk between 0 and 100%, and ensure stop/target are on the correct side of entry for the selected direction.", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -207,8 +207,8 @@ private fun Journal(context: Context) {
         }
         Button(onClick = {
             if (symbol.isNotBlank() && setup.isNotBlank()) {
-                val line = result + " • " + symbol.trim() + " • " + setup.trim()
-                entries = if (entries.isBlank()) line else line + "\n" + entries
+                val line = result + " • " + symbol.trim().replace("\n", " ").take(40) + " • " + setup.trim().replace("\n", " ").take(300)
+                entries = (listOf(line) + entries.lines().filter { it.isNotBlank() }).take(100).joinToString("\n")
                 prefs.edit().putString("entries", entries).apply()
                 setup = ""
             }
@@ -265,7 +265,7 @@ private fun ScreenCaptureControl(context: Context) {
         modifier = Modifier.fillMaxWidth()
     ) { Text("START AUTOMATIC SCREENSHOTS") }
     Text(status, color = Muted, fontSize = 11.sp)
-    Text("After Android permission, JERO updates one private screenshot every 15 seconds for up to 10 minutes. Nothing is uploaded. Use the persistent notification to stop sharing.", color = Muted, fontSize = 10.sp)
+    Text("This captures the full visible screen, not only the chart. Hide account balances, names and other private details first. Screenshots stay on this phone unless you separately confirm a chart review upload. Use the persistent notification to stop sharing.", color = Muted, fontSize = 10.sp)
 }
 
 
