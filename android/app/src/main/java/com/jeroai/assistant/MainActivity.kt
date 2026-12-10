@@ -130,7 +130,7 @@ private fun RiskLab() {
     val t = target.toDoubleOrNull()
     val valid = b != null && r != null && e != null && s != null && t != null && b > 0 && r > 0 && r <= 100 && e > 0 && s > 0 && t > 0 && e != s
     val riskCash = if (valid) b!! * r!! / 100.0 else null
-    val rr = if (valid) kotlin.math.abs(t!! - e!!) / kotlin.math.abs(e - s!!) else null
+    val rr = if (valid) kotlin.math.abs(t!! - e!!) / kotlin.math.abs(e!! - s!!) else null
     PanelCard("Position risk calculator") {
         Text("Practice calculations only. This does not recommend a trade or submit orders.", color = Muted, fontSize = 12.sp)
         NumberField("Account balance (simulation)", balance) { balance = it }
@@ -138,7 +138,7 @@ private fun RiskLab() {
         NumberField("Entry price", entry) { entry = it }
         NumberField("Stop level", stop) { stop = it }
         NumberField("Target level", target) { target = it }
-        HorizontalDivider(color = Muted.copy(alpha = 0.3f))
+        Divider(color = Muted.copy(alpha = 0.3f))
         if (valid && riskCash != null && rr != null) {
             Text("Planned risk amount: " + String.format(Locale.US, "%.2f", riskCash), color = Accent, fontWeight = FontWeight.Bold)
             Text("Reward-to-risk ratio: 1 : " + String.format(Locale.US, "%.2f", rr), fontWeight = FontWeight.SemiBold)
@@ -178,7 +178,7 @@ private fun Journal(context: Context) {
                 setup = ""
             }
         }, enabled = symbol.isNotBlank() && setup.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Save simulated trade") }
-        HorizontalDivider(color = Muted.copy(alpha = 0.3f))
+        Divider(color = Muted.copy(alpha = 0.3f))
         Text("SAVED ENTRIES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(if (entries.isBlank()) "No journal entries yet." else entries, fontSize = 12.sp)
         TextButton(onClick = { entries = ""; prefs.edit().remove("entries").apply() }) { Text("Clear journal") }
