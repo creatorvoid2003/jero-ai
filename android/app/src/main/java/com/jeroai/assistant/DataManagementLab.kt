@@ -68,7 +68,7 @@ private fun restoreLocalBackup(context: Context, backup: JSONObject) {
         "jero_online_services" to "online_service_endpoints"
     )
     val prepared = sections.map { (prefsName, jsonName) ->
-        val section = backup.optJSONObject(jsonName) ?: JSONObject()
+        val section = backup.optJSONObject(jsonName) ?: throw IllegalStateException("Backup is missing the $jsonName section.")
         val values = mutableMapOf<String, String>()
         val keys = section.keys()
         while (keys.hasNext()) {
