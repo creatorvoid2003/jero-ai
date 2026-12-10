@@ -37,7 +37,19 @@ private object JeroMarketData {
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(2048)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 64 * 1024) throw IllegalStateException("Market-data response exceeded the 64 KB safety limit.")
+                    output.write(buffer, 0, count)
+                }
+                output.toString("UTF-8")
+            }.orEmpty()
             if (code !in 200..299) throw IllegalStateException("Market-data backend returned HTTP $code.")
             val json = JSONObject(body)
             val provider = json.optString("provider").trim()
