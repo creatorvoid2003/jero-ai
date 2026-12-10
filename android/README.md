@@ -8,7 +8,7 @@ JERO AI is an educational market-analysis and paper-trading companion. It does n
 
 ## Current development release
 
-Version 0.4.0.
+Version 0.4.1.
 
 Implemented in the Android client:
 - Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
@@ -21,7 +21,7 @@ Implemented in the Android client:
 - One latest screenshot saved locally every 15 seconds, downscaled and JPEG-compressed. It is never uploaded automatically.
 - Screenshot preview refresh while the desk is open.
 - Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
-- User-initiated voice dictation through Android's speech-recognition activity; JERO does not listen in the background.
+- User-initiated voice dictation and tap-to-read speech output through Android speech services; JERO does not listen or speak in the background.
 - Personal knowledge base for up to 10 small text-based documents, with offline search and optional one-time AI explanation after confirmation.
 - Optional one-time screenshot submission for chart explanation, only after an explicit confirmation dialog. Screenshot size is limited and the user is warned to hide account/personal information.
 - Configurable HTTPS market-data client. Quotes are shown only when the backend returns valid prices, a provider name and an ISO-8601 timestamp; stale timestamps are flagged.
