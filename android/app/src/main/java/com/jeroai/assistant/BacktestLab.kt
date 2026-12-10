@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,7 +26,16 @@ import java.util.Locale
 import kotlin.math.abs
 
 internal data class Candle(val close: Double)
-internal data class BacktestSummary(val trades: Int, val wins: Int, val losses: Int, val netPercent: Double, val maxDrawdown: Double)
+internal data class BacktestSummary(
+    val trades: Int,
+    val wins: Int,
+    val losses: Int,
+    val netPercent: Double,
+    val maxDrawdown: Double,
+    val winRatePercent: Double,
+    val averageTradePercent: Double,
+    val profitFactor: Double?
+)
 
 internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
     val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
@@ -46,16 +56,32 @@ internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
     }.take(10000)
 }
 
+private fun buildBacktestSummary(returns: List<Double>, maxDrawdown: Double, equity: Double): BacktestSummary {
+    val wins = returns.count { it > 0.0 }
+    val losses = returns.count { it <= 0.0 }
+    val grossWins = returns.filter { it > 0.0 }.sum()
+    val grossLosses = abs(returns.filter { it <= 0.0 }.sum())
+    return BacktestSummary(
+        trades = returns.size,
+        wins = wins,
+        losses = losses,
+        netPercent = (equity - 1.0) * 100.0,
+        maxDrawdown = maxDrawdown * 100.0,
+        winRatePercent = if (returns.isEmpty()) 0.0 else wins.toDouble() / returns.size * 100.0,
+        averageTradePercent = if (returns.isEmpty()) 0.0 else returns.average(),
+        profitFactor = if (grossLosses > 0.0) grossWins / grossLosses else null
+    )
+}
+
 internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePercent: Double): BacktestSummary? {
-    if (fast < 2 || slow <= fast || candles.size <= slow + 2 || !feePercent.isFinite() || feePercent !in 0.0..10.0) return null
+    if (fast < 2 || slow <= fast || slow > 500 || candles.size <= slow + 2 ||
+        !feePercent.isFinite() || feePercent !in 0.0..10.0 || candles.any { !it.close.isFinite() || it.close <= 0.0 }) return null
     var position = false
     var entry = 0.0
     var equity = 1.0
     var peak = 1.0
     var maxDrawdown = 0.0
-    var trades = 0
-    var wins = 0
-    var losses = 0
+    val returns = mutableListOf<Double>()
 
     for (i in slow until candles.size) {
         val fastNow = candles.subList(i - fast + 1, i + 1).map { it.close }.average()
@@ -73,14 +99,45 @@ internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePerc
             val exit = price * (1 - feePercent / 100.0)
             val tradeReturn = exit / entry
             equity *= tradeReturn
-            trades++
-            if (tradeReturn > 1.0) wins++ else losses++
+            returns.add((tradeReturn - 1.0) * 100.0)
             position = false
             peak = maxOf(peak, equity)
             maxDrawdown = maxOf(maxDrawdown, (peak - equity) / peak)
         }
     }
-    return BacktestSummary(trades, wins, losses, (equity - 1.0) * 100.0, maxDrawdown * 100.0)
+    return buildBacktestSummary(returns, maxDrawdown, equity)
+}
+
+internal fun runRsiBacktest(candles: List<Candle>, period: Int, feePercent: Double): BacktestSummary? {
+    if (period < 2 || period > 500 || candles.size <= period + 2 ||
+        !feePercent.isFinite() || feePercent !in 0.0..10.0 || candles.any { !it.close.isFinite() || it.close <= 0.0 }) return null
+    val closes = candles.map { it.close }
+    val rsi = relativeStrengthIndexSeries(closes, period)
+    var position = false
+    var entry = 0.0
+    var equity = 1.0
+    var peak = 1.0
+    var maxDrawdown = 0.0
+    val returns = mutableListOf<Double>()
+
+    for (i in 1 until candles.size) {
+        val previousRsi = rsi[i - 1] ?: continue
+        val currentRsi = rsi[i] ?: continue
+        val price = candles[i].close
+        if (!position && previousRsi > 30.0 && currentRsi <= 30.0) {
+            position = true
+            entry = price * (1 + feePercent / 100.0)
+        } else if (position && previousRsi < 50.0 && currentRsi >= 50.0) {
+            val exit = price * (1 - feePercent / 100.0)
+            val tradeReturn = exit / entry
+            equity *= tradeReturn
+            returns.add((tradeReturn - 1.0) * 100.0)
+            position = false
+            peak = maxOf(peak, equity)
+            maxDrawdown = maxOf(maxDrawdown, (peak - equity) / peak)
+        }
+    }
+    return buildBacktestSummary(returns, maxDrawdown, equity)
 }
 
 @Composable
@@ -90,6 +147,8 @@ fun BacktestLab(context: Context) {
     var fastText by remember { mutableStateOf("10") }
     var slowText by remember { mutableStateOf("30") }
     var feeText by remember { mutableStateOf("0.05") }
+    var strategy by remember { mutableStateOf("SMA crossover") }
+    var rsiPeriodText by remember { mutableStateOf("14") }
     var message by remember { mutableStateOf("Import a historical OHLC CSV with a 'close' column. The file is processed locally and is not uploaded.") }
     var summary by remember { mutableStateOf<BacktestSummary?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -111,21 +170,35 @@ fun BacktestLab(context: Context) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122033)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("HISTORICAL STRATEGY LAB", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("A simple moving-average crossover example. It is a teaching exercise, not a trading recommendation.", color = Color.White, fontSize = 12.sp)
+            Text("Two simple historical examples. Results are educational simulations, not forecasts or trade recommendations.", color = Color.White, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("SMA crossover", "RSI example").forEach { option ->
+                    FilterChip(selected = strategy == option, onClick = { strategy = option; summary = null }, label = { Text(option) })
+                }
+            }
             Button(onClick = { picker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("IMPORT HISTORICAL CSV")
             }
             Text(message, color = Color(0xFF9BAFC4), fontSize = 11.sp)
-            OutlinedTextField(fastText, { fastText = it; summary = null }, label = { Text("Fast moving average periods") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(slowText, { slowText = it; summary = null }, label = { Text("Slow moving average periods") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            if (strategy == "SMA crossover") {
+                OutlinedTextField(fastText, { fastText = it; summary = null }, label = { Text("Fast moving average periods") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(slowText, { slowText = it; summary = null }, label = { Text("Slow moving average periods") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            } else {
+                OutlinedTextField(rsiPeriodText, { rsiPeriodText = it; summary = null }, label = { Text("RSI period") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
             OutlinedTextField(feeText, { feeText = it; summary = null }, label = { Text("Assumed fee per side (%)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 onClick = {
-                    val fast = fastText.toIntOrNull()
-                    val slow = slowText.toIntOrNull()
                     val fee = feeText.toDoubleOrNull()
-                    summary = if (fast != null && slow != null && fee != null) runSmaBacktest(candles, fast, slow, fee) else null
-                    message = if (summary == null) "Check the periods, fee and imported dataset. Slow period must be larger than fast period." else "Simulation complete. Results exclude spreads, slippage, taxes and many real-world constraints."
+                    summary = if (fee == null) null else if (strategy == "SMA crossover") {
+                        val fast = fastText.toIntOrNull()
+                        val slow = slowText.toIntOrNull()
+                        if (fast != null && slow != null) runSmaBacktest(candles, fast, slow, fee) else null
+                    } else {
+                        val period = rsiPeriodText.toIntOrNull()
+                        if (period != null) runRsiBacktest(candles, period, fee) else null
+                    }
+                    message = if (summary == null) "Check the strategy periods, fee and imported dataset." else "Simulation complete. Results exclude spreads, slippage, taxes, intrabar fills and open positions at the end."
                 },
                 enabled = selectedUri != null,
                 modifier = Modifier.fillMaxWidth()
@@ -139,12 +212,15 @@ fun BacktestLab(context: Context) {
                     Text("Losses: ${result.losses}", color = Color(0xFFFFB4AB), fontSize = 12.sp)
                 }
                 Text("Hypothetical net change: ${String.format(Locale.US, "%.2f", result.netPercent)}%", color = Color.White)
+                Text("Win rate: ${String.format(Locale.US, "%.1f", result.winRatePercent)}%", color = Color.White)
+                Text("Average closed trade: ${String.format(Locale.US, "%.2f", result.averageTradePercent)}%", color = Color.White)
+                Text("Profit factor: ${result.profitFactor?.let { String.format(Locale.US, "%.2f", it) } ?: "Not defined"}", color = Color.White)
                 Text("Observed closed-trade drawdown: ${String.format(Locale.US, "%.2f", result.maxDrawdown)}%", color = Color.White)
             }
             TextButton(onClick = { selectedUri = null; candles = emptyList(); summary = null; message = "Dataset cleared from this session." }, enabled = selectedUri != null) {
                 Text("CLEAR DATASET")
             }
-            Text("Historical results are not forecasts. This basic example assumes long-only crossover entries, closes at opposite crosses, and does not model intrabar fills or open positions at the end.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+            Text("Both examples are long-only. SMA enters on an upward crossover and exits on a downward crossover. RSI enters below 30 and exits above 50. The simulator assumes full-notional compounding, close-price fills and no open position at the end. Historical results are not forecasts.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
         }
     }
 }
