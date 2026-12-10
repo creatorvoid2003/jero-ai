@@ -8,6 +8,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import android.util.Base64
+import java.io.File
 
 import android.content.Context
 import org.json.JSONObject
@@ -15,7 +17,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object JeroOnlineAi {
-    fun ask(endpoint: String, prompt: String): String {
+    fun ask(endpoint: String, prompt: String): String = post(endpoint, JSONObject().put("message", prompt).put("client", "jero-android").put("mode", "educational"))
+
+    fun analyzeChart(endpoint: String, imageBytes: ByteArray): String {
+        require(imageBytes.isNotEmpty() && imageBytes.size <= 2_000_000) { "Choose a screenshot smaller than 2 MB." }
+        val payload = JSONObject()
+            .put("client", "jero-android")
+            .put("mode", "educational_chart_review")
+            .put("prompt", "Explain visible chart structure and indicators for learning. Describe uncertainty and missing context. Do not make trade recommendations.")
+            .put("mime_type", "image/jpeg")
+            .put("image_base64", Base64.encodeToString(imageBytes, Base64.NO_WRAP))
+        return post(endpoint, payload)
+    }
+
+    private fun post(endpoint: String, payload: JSONObject): String {
         require(endpoint.startsWith("https://", ignoreCase = true)) {
             "Use a secure HTTPS backend URL. API-provider keys must stay on your server."
         }
@@ -28,14 +43,14 @@ object JeroOnlineAi {
             setRequestProperty("Accept", "application/json")
         }
         try {
-            val payload = JSONObject()
-                .put("message", prompt)
-                .put("client", "jero-android")
-                .put("mode", "educational")
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = stream?.use { input ->
+                val bytes = input.readNBytes(64 * 1024 + 1)
+                if (bytes.size > 64 * 1024) throw IllegalStateException("Backend response exceeded the 64 KB safety limit.")
+                bytes.toString(Charsets.UTF_8)
+            }.orEmpty()
             if (code !in 200..299) {
                 val detail = runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
                 throw IllegalStateException(if (detail.isNotBlank()) "Backend error ($code): $detail" else "Backend returned HTTP $code.")
@@ -61,6 +76,8 @@ fun OnlineAiLab(context: Context) {
     var status by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Not connected. Add your own HTTPS backend endpoint. JERO does not contain an AI-provider key.") }
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val messages = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<AiMessage>() }
+    var confirmChartUpload by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val screenshotFile = androidx.compose.runtime.remember(context) { File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     androidx.compose.material3.Card(
@@ -135,7 +152,44 @@ fun OnlineAiLab(context: Context) {
                 },
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth()
             ) { androidx.compose.material3.Text(if (busy) "CONNECTING…" else "SEND TO ONLINE AI") }
-            androidx.compose.material3.Text("Backend contract: POST JSON { message, client, mode } and return JSON { reply }. No broker connection or order execution.", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp)
+            androidx.compose.material3.Divider(color = androidx.compose.ui.graphics.Color(0xFF9BAFC4).copy(alpha = 0.25f))
+            androidx.compose.material3.Text("OPTIONAL CHART REVIEW", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.Text("Your latest approved screenshot stays on this phone unless you explicitly choose to send it. Check that it contains no account, identity or private information first.", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 11.sp)
+            androidx.compose.material3.Button(
+                enabled = !busy && savedEndpoint.isNotBlank() && screenshotFile.exists(),
+                onClick = { confirmChartUpload = true },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) { androidx.compose.material3.Text("REVIEW LATEST SCREENSHOT WITH AI") }
+            androidx.compose.material3.Text("Backend contract: POST JSON { message, client, mode } for chat, or { prompt, mime_type, image_base64, mode } for an image review; return JSON { reply }. The image is sent only after your confirmation.", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp)
         }
+    }
+    if (confirmChartUpload) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmChartUpload = false },
+            title = { androidx.compose.material3.Text("Send screenshot to your AI backend?") },
+            text = { androidx.compose.material3.Text("This sends the latest saved screen image over HTTPS to the backend URL you configured. Make sure it shows only the chart and no account or personal details. Nothing is sent unless you confirm.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmChartUpload = false
+                    busy = true
+                    status = "Preparing your approved screenshot…"
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                val bytes = screenshotFile.readBytes()
+                                JeroOnlineAi.analyzeChart(savedEndpoint, bytes)
+                            }
+                        }
+                        result.onSuccess { messages.add(AiMessage(false, it)); status = "Chart explanation received. Treat it as educational and verify observations." }
+                            .onFailure { status = it.message ?: "Chart review failed." }
+                        while (messages.size > 24) messages.removeAt(0)
+                        busy = false
+                    }
+                }) { androidx.compose.material3.Text("SEND ONCE") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmChartUpload = false }) { androidx.compose.material3.Text("CANCEL") }
+            }
+        )
     }
 }
