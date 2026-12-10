@@ -80,7 +80,7 @@ fun MarketDataLab(context: Context) {
             androidx.compose.material3.Text("Connect a market-data backend you control. Every displayed quote must include its provider and timestamp.", color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp)
             androidx.compose.material3.OutlinedTextField(
                 value = endpoint,
-                onValueChange = { endpoint = it },
+                onValueChange = { if (it.length <= 500) endpoint = it },
                 label = { androidx.compose.material3.Text("HTTPS quotes endpoint") },
                 placeholder = { androidx.compose.material3.Text("https://your-domain.example/quotes") },
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
@@ -118,6 +118,13 @@ fun MarketDataLab(context: Context) {
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth()
             ) { androidx.compose.material3.Text(if (busy) "REFRESHING…" else "REFRESH LIVE DATA") }
             androidx.compose.material3.Text(status, color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 11.sp)
+            androidx.compose.material3.TextButton(onClick = {
+                endpoint = ""
+                savedEndpoint = ""
+                snapshot = null
+                prefs.edit().remove("market_endpoint").apply()
+                status = "Market-data endpoint cleared from this phone."
+            }, enabled = savedEndpoint.isNotBlank()) { androidx.compose.material3.Text("CLEAR DATA ENDPOINT") }
             snapshot?.let { data ->
                 androidx.compose.material3.Text("Source: ${data.provider}", color = androidx.compose.ui.graphics.Color(0xFF48D7C1), fontSize = 12.sp)
                 androidx.compose.material3.Text("Timestamp: ${data.timestamp}", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp)
