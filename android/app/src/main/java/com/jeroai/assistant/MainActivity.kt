@@ -164,7 +164,12 @@ private fun RiskLab() {
         b > 0 && r > 0 && r <= 100 && e > 0 && s > 0 && t > 0 &&
         if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val riskCash = if (valid) b!! * r!! / 100.0 else null
+    val stopDistance = if (valid) kotlin.math.abs(e!! - s!!) else null
     val rr = if (valid) kotlin.math.abs(t!! - e!!) / kotlin.math.abs(e!! - s!!) else null
+    val theoreticalUnits = if (riskCash != null && stopDistance != null && stopDistance > 0) riskCash / stopDistance else null
+    val illustrativeReward = if (riskCash != null && rr != null) riskCash * rr else null
+    val resultValid = valid && riskCash?.isFinite() == true && stopDistance?.isFinite() == true &&
+        rr?.isFinite() == true && theoreticalUnits?.isFinite() == true && illustrativeReward?.isFinite() == true
     PanelCard("Position risk calculator") {
         Text("Practice calculations only. This does not recommend a trade or submit orders.", color = Muted, fontSize = 12.sp)
         NumberField("Account balance (simulation)", balance) { balance = it }
@@ -178,10 +183,13 @@ private fun RiskLab() {
             }
         }
         Divider(color = Muted.copy(alpha = 0.3f))
-        if (valid && riskCash != null && rr != null) {
+        if (resultValid && riskCash != null && rr != null && stopDistance != null && theoreticalUnits != null && illustrativeReward != null) {
             Text("Planned risk amount: " + String.format(Locale.US, "%.2f", riskCash), color = Accent, fontWeight = FontWeight.Bold)
             Text("Reward-to-risk ratio: 1 : " + String.format(Locale.US, "%.2f", rr), fontWeight = FontWeight.SemiBold)
-            Text("Price distance to stop: " + String.format(Locale.US, "%.6f", kotlin.math.abs(e!! - s!!)), color = Muted, fontSize = 12.sp)
+            Text("Illustrative reward amount: " + String.format(Locale.US, "%.2f", illustrativeReward), color = Accent, fontSize = 12.sp)
+            Text("Theoretical units: " + String.format(Locale.US, "%.2f", theoreticalUnits), color = Color.White, fontSize = 12.sp)
+            Text("Stop distance: " + String.format(Locale.US, "%.6f", stopDistance), color = Muted, fontSize = 12.sp)
+            Text("Units assume a 1:1 price-value relationship. Actual contract size, pip value, conversion, spread and fees are not modelled.", color = Muted, fontSize = 10.sp)
         } else {
             Text("Check positive finite values, risk between 0 and 100%, and ensure stop/target are on the correct side of entry for the selected direction.", color = Muted, fontSize = 12.sp)
         }
