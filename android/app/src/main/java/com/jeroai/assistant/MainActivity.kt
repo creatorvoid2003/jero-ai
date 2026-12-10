@@ -61,7 +61,7 @@ private fun TradingDesk(context: Context) {
                 ScreenCapturePreview(context)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Overview", "Risk Lab", "Journal", "Coach").forEach { tab ->
+                    listOf("Overview", "Risk Lab", "Journal", "Coach", "Paper Lab").forEach { tab ->
                         FilterChip(selected = page == tab, onClick = { page = tab }, label = { Text(tab) })
                     }
                 }
@@ -70,6 +70,7 @@ private fun TradingDesk(context: Context) {
                 "Risk Lab" -> item { RiskLab() }
                 "Journal" -> item { Journal(context) }
                 "Coach" -> item { OfflineLearningCoach() }
+                "Paper Lab" -> item { PaperTradingLab(context) }
                 else -> {
                     item { OverviewCard() }
                     item { WatchlistCard() }
