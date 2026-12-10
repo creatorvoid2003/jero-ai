@@ -1,36 +1,80 @@
 # JERO AI Trading Desk for Android
 
-Native Android companion app built with Kotlin and Jetpack Compose.
+Native Android educational trading companion built with Kotlin and Jetpack Compose.
 
 ## Product boundaries
 
-JERO AI is an educational market-analysis and paper-trading companion. It does not connect to a broker, submit orders, or execute real-money trades. Market information and AI analysis must show their data source and timestamp when connected; the app must never invent live prices.
+JERO AI is an educational market-analysis and paper-trading companion. It does not connect to a broker, submit orders, or execute real-money trades. It must not fabricate prices or claim AI analysis is connected when no backend is configured.
 
-## Current build
+## Current development release
 
-Version 0.3.1 is an early trading-desk foundation.
+Version 0.3.4.
 
-Implemented:
-- Dark trading-desk home screen with Overview, Risk Lab and Journal sections.
-- Educational risk/reward calculator using user-entered simulation values.
-- Offline learning coach with a small built-in library covering market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
-- Local paper-trading lab with long/short example validation, hypothetical R-multiple calculations, outcome records and basic review counts.
-- Local CSV historical simulator for a basic long-only moving-average crossover, with configurable periods and assumed per-side fee, closed-trade counts, net change and observed drawdown.
-- Screenshot preview checks for a newly saved image while the desk is open.
-- Local paper-trade journal stored in app-private preferences.
-- User-enabled floating bubble and companion panel, with an explicit stop control.
-- Android MediaProjection screen-sharing session, started only after the Android system consent prompt.
-- During an approved session, one latest screenshot is saved locally every 15 seconds, for up to 10 minutes. A persistent notification provides Stop Sharing.
-- Screen capture is downscaled before image buffering and stored as a compressed JPEG in app-private storage. It is not uploaded.
-- Live watchlist values are intentionally absent until a verified data provider is connected.
+Implemented in the Android client:
+- Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
+- Educational risk/reward calculator using hypothetical values.
+- Local journal and long/short paper-trade examples stored in app-private preferences.
+- Offline learning library for market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
+- Local CSV moving-average crossover backtest using close prices, configurable periods and an assumed fee per side. Reports closed trades, wins/losses, hypothetical net change and closed-trade drawdown.
+- User-started floating companion overlay with explicit stop control.
+- Android MediaProjection screenshot session only after Android system consent; a visible persistent notification can stop it; session stops after 10 minutes.
+- One latest screenshot saved locally every 15 seconds, downscaled and JPEG-compressed. It is never uploaded automatically.
+- Screenshot preview refresh while the desk is open.
+- Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
+- Optional one-time screenshot submission for chart explanation, only after an explicit confirmation dialog. Screenshot size is limited and the user is warned to hide account/personal information.
+- Configurable HTTPS market-data client. Quotes are shown only when the backend returns valid prices, a provider name and an ISO-8601 timestamp; stale timestamps are flagged.
 
-Not yet implemented:
-- AI chart interpretation and a connected online AI service.
-- Verified live market data and source/staleness indicators.
-- Expanded backtesting (more strategies, full OHLC execution modelling, slippage/spread/tax models, robust out-of-sample testing) and richer performance analytics.
-- Searchable knowledge base, document import and learning resources.
-- Automated screenshot preview refresh and chart-specific cropping/OCR.
-- Device-level runtime verification on supported phones.
+Not yet connected or verified:
+- A real online AI provider/backend. The client needs an HTTPS endpoint that implements the contract below.
+- A real market-data provider/backend. The client needs an HTTPS endpoint that implements the quote contract below.
+- Live AI chart interpretation until a compatible backend is configured and validated.
+- Expanded backtesting with full OHLC fill modelling, spread/slippage/tax modelling, multiple strategies, robust out-of-sample testing and richer metrics.
+- Structured Room database, searchable document knowledge base, document import and export.
+- Voice interaction and a complete device-resource dashboard.
+- Runtime testing on physical devices, including Android 15 and low-memory devices.
+
+## Backend contracts
+
+### AI endpoint
+
+Configure an HTTPS URL in the Online AI section. The app sends a POST request with JSON.
+
+Chat request:
+```json
+{
+  "message": "Explain the difference between support and resistance",
+  "client": "jero-android",
+  "mode": "educational"
+}
+```
+
+Chart-review request (sent only after the user confirms):
+```json
+{
+  "client": "jero-android",
+  "mode": "educational_chart_review",
+  "prompt": "Explain visible chart structure and indicators for learning. Describe uncertainty and missing context. Do not make trade recommendations.",
+  "mime_type": "image/jpeg",
+  "image_base64": "BASE64_ENCODED_JPEG"
+}
+```
+
+Both requests expect a JSON response containing a non-empty `reply` string. The backend must keep provider credentials in server-side secrets, validate request size, rate-limit callers, and avoid retaining screenshots unless the user has been told and has consented.
+
+### Market-data endpoint
+
+Configure an HTTPS URL in the Market Data section. The app sends GET with a `symbols` query parameter containing the requested instruments. Expected response:
+```json
+{
+  "provider": "Your documented data provider",
+  "timestamp": "2026-12-10T14:30:00Z",
+  "quotes": [
+    { "symbol": "EUR/USD", "price": 1.08 }
+  ]
+}
+```
+
+The provider field and timestamp are mandatory. Quotes older than two minutes or materially ahead of the device clock are flagged as stale. This timestamp threshold is a client-side warning, not a guarantee that the provider itself is accurate.
 
 ## Build
 
@@ -48,19 +92,19 @@ GitHub Actions builds a debug APK and publishes it as the `jero-ai-debug-apk` ar
 
 - UI: Jetpack Compose.
 - Floating overlay: user-granted `SYSTEM_ALERT_WINDOW` and a visible foreground service.
-- Screen sharing: Android MediaProjection consent, a visible media-projection foreground service, a persistent stop notification, and a bounded session.
-- Local journal: app-private SharedPreferences for the current small dataset.
-- Future structured data: use Room with migrations and explicit export/delete controls.
-- Online AI: use a backend proxy; provider credentials must never be embedded in the APK.
-- Market data: use a documented provider adapter; retain provider, instrument, timestamp, and stale-data status with every quote.
+- Screen sharing: Android MediaProjection consent, visible foreground service, persistent stop notification and bounded session.
+- Local small datasets: app-private SharedPreferences.
+- Online AI and quotes: HTTPS backend adapters. No provider secret is embedded in the app.
+- CSV import: Android document picker; processing is local and does not upload the file.
 
 ## Privacy and resource rules
 
-- Screen capture is user-initiated, system-approved, visible, stoppable, time-limited, and local-only in this version.
+- Screen capture is user-initiated, system-approved, visible, stoppable, time-limited and local-only by default.
 - Never capture other apps invisibly or start screen sharing at boot.
+- A screenshot is transmitted only after the user explicitly confirms the one-time chart review.
 - Do not request broad storage access; use Android's document picker for future imports.
-- Keep user notes and journal entries in app-private storage and provide clear/delete controls.
-- Make any future cloud processing opt-in and disclose what leaves the device.
+- Keep notes and journal entries in app-private storage and provide clear/delete controls.
+- Make cloud processing opt-in and disclose what leaves the device.
 - Do not keep the microphone active invisibly.
 - Respect Android background execution, battery, memory and thermal limits.
 - Do not implement broker order placement or real-money execution.
