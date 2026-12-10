@@ -1,44 +1,48 @@
-# JERO AI — Android Assistant
+# JERO AI — Trading Desk
 
-JERO AI is a native Android personal assistant built with Kotlin and Jetpack Compose.
+JERO AI is a mobile-first trading analysis and practice workspace. The user remains responsible for all trading decisions and execution.
 
-## Android application
+## Product boundaries
 
-All application source code and build configuration live in `android/`.
+- Analysis and education workspace; it does not promise profitable results.
+- No broker connection and no real order placement, modification, or closing.
+- Paper-trading records are simulations, not real fills or account balances.
+- Market prices must come from a clearly identified data source; the app must never invent or silently imply live prices.
 
-- **Floating assistant:** user-enabled overlay bubble and compact panel.
-- **Local memory:** private on-device notes with save, view and delete controls.
-- **Offline AI chat:** planned; no on-device language model is integrated yet.
-- **Voice interaction, document intelligence, knowledge base, online AI and device dashboard:** planned.
+## Current Android build
 
-## Build
+Native Android app built with Kotlin, Jetpack Compose, Gradle and Java 17. Open `android/` in Android Studio or use the GitHub Actions workflow at `.github/workflows/android.yml` to build a debug APK.
 
-The project uses Gradle, Android Gradle Plugin, Kotlin and Java 17. Open the `android/` directory in Android Studio, or use the GitHub Actions workflow at `.github/workflows/android.yml` to build a debug APK.
+## Current screens
 
-## Current status
-
-The Android foundation and initial floating overlay implementation are in progress. The APK build must pass and the app must be tested on a physical device before the overlay is considered verified.
-
-The floating panel is currently a UI shell; it does not yet run an AI model or connect to local memory. The saved notes feature is local storage, not AI-powered persistent memory.
-
-## Device constraints
-
-The first target device has limited physical RAM, so offline model selection will prioritize small quantized models and CPU-friendly inference. Virtual RAM is not treated as a substitute for physical RAM.
-
-## Privacy and security
-
-- Local notes are stored in app-private storage.
-- Overlay permission is requested from the user and is optional.
-- Online AI integration will be opt-in.
-- Provider secrets must never be embedded in the APK.
+- **Overview:** workspace status, starter watchlist placeholders and roadmap.
+- **Risk Lab:** educational risk amount and reward-to-risk calculator using user-entered values.
+- **Journal:** local paper-trade notes saved in app-private storage.
 
 ## Roadmap
 
-1. Complete and verify the Android foundation.
-2. Finish and test the floating assistant overlay.
-3. Add a lightweight offline inference engine after device-capability checks.
-4. Connect local memory and a searchable knowledge base.
-5. Add on-demand voice and document features.
-6. Add optional online AI providers securely.
-7. Add a device and resource dashboard.
-8. Test, document and release the APK.
+1. Verify the Android build and test the screens on a physical device.
+2. Add a chart workspace and manual market-structure annotations.
+3. Add transparent market-data integration with source, timestamp and stale-data indicators.
+4. Add indicator calculations and explainable analysis; avoid presenting outputs as certainty.
+5. Build a paper-trading simulator with explicit simulated fills and fees.
+6. Add strategy backtesting with realistic assumptions and clear limitations.
+7. Add trade journal analytics and review tools.
+8. Add optional AI explanations for charts and strategies, with privacy controls.
+
+## Safety, privacy and reliability
+
+- Real execution is deliberately out of scope. No broker credentials or order APIs.
+- Risk calculations are educational and depend on user-entered values; they do not determine whether a trade should be taken.
+- Journal entries are stored locally in app-private preferences.
+- No live prices are displayed until a verified data provider is integrated.
+- Provider keys must not be embedded in the APK.
+
+## Build configuration
+
+- Kotlin + Jetpack Compose
+- Android Gradle Plugin 8.7.3
+- Kotlin 2.0.21
+- compileSdk / targetSdk 35
+- minSdk 26
+- Java 17, Gradle 8.9
