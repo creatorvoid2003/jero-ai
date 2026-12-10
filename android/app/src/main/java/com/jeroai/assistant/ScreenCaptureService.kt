@@ -143,7 +143,10 @@ class ScreenCaptureService : Service() {
                 captureHandler
             )
             if (display == null) throw IllegalStateException("Could not create the screen-sharing display.")
-            getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit().putBoolean(SHARE_ACTIVE_KEY, true).apply()
+            getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit()
+                .putBoolean(SHARE_ACTIVE_KEY, true)
+                .putLong(SHARE_STARTED_AT_KEY, System.currentTimeMillis())
+                .apply()
             lastSavedAt = 0L
             handler.postDelayed(sessionTimeout, MAX_SESSION_MS)
         } catch (_: Exception) {
@@ -178,7 +181,10 @@ class ScreenCaptureService : Service() {
     private fun stopCapture(stopProjection: Boolean = true) {
         if (stopping) return
         stopping = true
-        getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit().putBoolean(SHARE_ACTIVE_KEY, false).apply()
+        getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(SHARE_ACTIVE_KEY, false)
+            .putLong(SHARE_STARTED_AT_KEY, 0L)
+            .apply()
         handler.removeCallbacks(sessionTimeout)
         display?.release()
         display = null
@@ -207,9 +213,10 @@ class ScreenCaptureService : Service() {
         const val SCREENSHOT_FILE = "last_shared_screen.jpg"
         const val SHARE_STATE_PREFS = "jero_screen_share_state"
         const val SHARE_ACTIVE_KEY = "active"
+        const val SHARE_STARTED_AT_KEY = "started_at"
+        const val MAX_SESSION_MS = 10 * 60 * 1000L
         private const val NOTIFICATION_ID = 43
         private const val CAPTURE_INTERVAL_MS = 15_000L
-        private const val MAX_SESSION_MS = 10 * 60 * 1000L
         private const val MAX_IMAGE_WIDTH = 960
         private const val JPEG_QUALITY = 78
     }
