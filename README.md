@@ -1,48 +1,35 @@
-# JERO AI — Trading Desk
+# JERO AI — Online Trading Companion
 
-JERO AI is a mobile-first trading analysis and practice workspace. The user remains responsible for all trading decisions and execution.
+JERO AI is an Android trading-analysis companion designed to stay accessible in a user-granted floating overlay above other apps. The user independently reviews information and executes any real trades in their chosen trading app.
 
-## Product boundaries
+## Current foundation
 
-- Analysis and education workspace; it does not promise profitable results.
-- No broker connection and no real order placement, modification, or closing.
-- Paper-trading records are simulations, not real fills or account balances.
-- Market prices must come from a clearly identified data source; the app must never invent or silently imply live prices.
+- **Trading Desk:** overview, watchlist placeholders, Risk Lab, and local paper-trade journal.
+- **Floating companion:** movable J bubble and compact companion panel, enabled only after the user grants Android's display-over-other-apps permission.
+- **Execution boundary:** no broker connection, no order placement, modification, or closing.
+- **Market data:** no prices are fabricated. A verified provider is required before live market data can be displayed.
 
-## Current Android build
+## Online AI architecture (next milestone)
 
-Native Android app built with Kotlin, Jetpack Compose, Gradle and Java 17. Open `android/` in Android Studio or use the GitHub Actions workflow at `.github/workflows/android.yml` to build a debug APK.
-
-## Current screens
-
-- **Overview:** workspace status, starter watchlist placeholders and roadmap.
-- **Risk Lab:** educational risk amount and reward-to-risk calculator using user-entered values.
-- **Journal:** local paper-trade notes saved in app-private storage.
+The app is intended to connect to an online AI service. Provider credentials must stay on a secured backend, not inside the APK. Requests should be user-initiated, clearly show connection/data status, and disclose what chart or text is sent. Do not upload screenshots or trading-account data without explicit user action.
 
 ## Roadmap
 
-1. Verify the Android build and test the screens on a physical device.
-2. Add a chart workspace and manual market-structure annotations.
-3. Add transparent market-data integration with source, timestamp and stale-data indicators.
-4. Add indicator calculations and explainable analysis; avoid presenting outputs as certainty.
-5. Build a paper-trading simulator with explicit simulated fills and fees.
-6. Add strategy backtesting with realistic assumptions and clear limitations.
-7. Add trade journal analytics and review tools.
-8. Add optional AI explanations for charts and strategies, with privacy controls.
+1. Build and verify overlay + Trading Desk on a physical Android device.
+2. Add a user-controlled online AI chat/API gateway with secure server-side credentials.
+3. Add explicit screenshot/chart sharing and explainable analysis.
+4. Add verified market-data source, timestamps and stale-data indicators.
+5. Add technical studies, manual annotations, strategy testing and paper-trade simulation.
+6. Improve local journal, privacy controls and reliability.
 
 ## Safety, privacy and reliability
 
-- Real execution is deliberately out of scope. No broker credentials or order APIs.
-- Risk calculations are educational and depend on user-entered values; they do not determine whether a trade should be taken.
-- Journal entries are stored locally in app-private preferences.
-- No live prices are displayed until a verified data provider is integrated.
-- Provider keys must not be embedded in the APK.
+- The floating companion does not control or automate trading apps.
+- No broker credentials or order APIs are included.
+- Analysis is informational, may be wrong or delayed, and is not a guarantee of results.
+- The user chooses what information to share with online services.
+- Risk calculations are educational and depend on user-entered values.
 
 ## Build configuration
 
-- Kotlin + Jetpack Compose
-- Android Gradle Plugin 8.7.3
-- Kotlin 2.0.21
-- compileSdk / targetSdk 35
-- minSdk 26
-- Java 17, Gradle 8.9
+Kotlin + Jetpack Compose, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, compileSdk/targetSdk 35, minSdk 26, Java 17, Gradle 8.9.
