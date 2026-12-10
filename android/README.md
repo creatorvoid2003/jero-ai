@@ -8,17 +8,17 @@ JERO AI is an educational market-analysis and paper-trading companion. It does n
 
 ## Current development release
 
-Version 0.4.1.
+Version 0.4.2.
 
 Implemented in the Android client:
 - Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
 - Educational risk/reward calculator using hypothetical values.
-- Local journal and long/short paper-trade examples stored in app-private preferences.
+- Local journal and long/short paper-trade examples stored in app-private preferences, with bounded journal history.
 - Offline learning library for market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
 - Local CSV moving-average crossover backtest using close prices, configurable periods and an assumed fee per side. Reports closed trades, wins/losses, hypothetical net change and closed-trade drawdown.
 - User-started floating companion overlay with explicit stop control.
 - Android MediaProjection screenshot session only after Android system consent; a visible persistent notification can stop it; session stops after 10 minutes.
-- One latest screenshot saved locally every 15 seconds, downscaled and JPEG-compressed. It is never uploaded automatically.
+- One latest full-screen screenshot saved locally every 15 seconds, downscaled and JPEG-compressed through a temporary file to avoid partial previews. It is never uploaded automatically.
 - Screenshot preview refresh while the desk is open.
 - Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
 - User-initiated voice dictation and tap-to-read speech output through Android speech services; JERO does not listen or speak in the background.
