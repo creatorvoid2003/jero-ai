@@ -28,7 +28,14 @@ internal data class Candle(val close: Double)
 internal data class BacktestSummary(val trades: Int, val wins: Int, val losses: Int, val netPercent: Double, val maxDrawdown: Double)
 
 internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
-    val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLines() } ?: return emptyList()
+    val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+        val limited = mutableListOf<String>()
+        while (limited.size < 10001) {
+            val line = reader.readLine() ?: break
+            limited.add(line.take(4096))
+        }
+        limited
+    } ?: return emptyList()
     if (rows.size < 4) return emptyList()
     val header = rows.first().split(",").map { it.trim().lowercase() }
     val closeIndex = header.indexOf("close")
