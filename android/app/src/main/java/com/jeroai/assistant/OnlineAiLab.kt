@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONObject
@@ -92,6 +93,16 @@ fun OnlineAiLab(context: Context) {
     var savedEndpoint by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getString("ai_endpoint", "") ?: "") }
     var status by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Not connected. Add your own HTTPS backend endpoint. JERO does not contain an AI-provider key.") }
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var speechReady by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val speechEngine = androidx.compose.runtime.remember(context) {
+        TextToSpeech(context) { result -> speechReady = result == TextToSpeech.SUCCESS }
+    }
+    androidx.compose.runtime.DisposableEffect(speechEngine) {
+        onDispose {
+            speechEngine.stop()
+            speechEngine.shutdown()
+        }
+    }
     val messages = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<AiMessage>() }
     var confirmChartUpload by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val screenshotFile = androidx.compose.runtime.remember(context) { File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
@@ -149,6 +160,13 @@ fun OnlineAiLab(context: Context) {
                     fontSize = 12.sp
                 )
             }
+            val latestAiReply = messages.lastOrNull { !it.fromUser }?.text.orEmpty()
+            androidx.compose.material3.Button(
+                enabled = speechReady && latestAiReply.isNotBlank(),
+                onClick = { speechEngine.speak(latestAiReply, TextToSpeech.QUEUE_FLUSH, null, "jero-ai-last-reply") },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) { androidx.compose.material3.Text("READ LAST AI RESPONSE ALOUD") }
+            androidx.compose.material3.Text(if (speechReady) "Voice output is ready. Tap to hear the latest AI reply." else "Preparing Android voice output…", color = androidx.compose.ui.graphics.Color(0xFF9BAFC4), fontSize = 10.sp)
             androidx.compose.material3.Button(
                 onClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
