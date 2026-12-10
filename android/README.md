@@ -8,7 +8,7 @@ JERO AI is an educational market-analysis and paper-trading companion. It does n
 
 ## Current development release
 
-Version 0.3.9.
+Version 0.4.0.
 
 Implemented in the Android client:
 - Dark trading desk with Overview, Risk Lab, Journal, Offline Coach, Paper Lab, Backtest, Online AI and Market Data sections.
@@ -22,6 +22,7 @@ Implemented in the Android client:
 - Screenshot preview refresh while the desk is open.
 - Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
 - User-initiated voice dictation through Android's speech-recognition activity; JERO does not listen in the background.
+- Personal knowledge base for up to 10 small text-based documents, with offline search and optional one-time AI explanation after confirmation.
 - Optional one-time screenshot submission for chart explanation, only after an explicit confirmation dialog. Screenshot size is limited and the user is warned to hide account/personal information.
 - Configurable HTTPS market-data client. Quotes are shown only when the backend returns valid prices, a provider name and an ISO-8601 timestamp; stale timestamps are flagged.
 - Manual device dashboard showing system-reported physical RAM, storage and battery snapshots; no continuous monitoring or device identifiers.
@@ -33,7 +34,7 @@ Not yet connected or verified:
 - A real market-data provider/backend. The client needs an HTTPS endpoint that implements the quote contract below.
 - Live AI chart interpretation until a compatible backend is configured and validated.
 - Expanded backtesting with full OHLC fill modelling, spread/slippage/tax modelling, multiple strategies, robust out-of-sample testing and richer metrics.
-- Structured Room database, searchable document knowledge base, document import and export.
+- Full PDF/Word document extraction and export; the current importer supports small text, Markdown, CSV and JSON documents only.
 - Voice interaction and a complete device-resource dashboard.
 - Runtime testing on physical devices, including Android 15 and low-memory devices.
 
