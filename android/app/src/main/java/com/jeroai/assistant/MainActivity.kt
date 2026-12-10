@@ -147,12 +147,16 @@ private fun RiskLab() {
     var entry by remember { mutableStateOf("1.1000") }
     var stop by remember { mutableStateOf("1.0950") }
     var target by remember { mutableStateOf("1.1100") }
+    var direction by remember { mutableStateOf("Long") }
     val b = balance.toDoubleOrNull()
     val r = risk.toDoubleOrNull()
     val e = entry.toDoubleOrNull()
     val s = stop.toDoubleOrNull()
     val t = target.toDoubleOrNull()
-    val valid = b != null && r != null && e != null && s != null && t != null && b > 0 && r > 0 && r <= 100 && e > 0 && s > 0 && t > 0 && e != s
+    val valid = b != null && r != null && e != null && s != null && t != null &&
+        b.isFinite() && r.isFinite() && e.isFinite() && s.isFinite() && t.isFinite() &&
+        b > 0 && r > 0 && r <= 100 && e > 0 && s > 0 && t > 0 &&
+        if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val riskCash = if (valid) b!! * r!! / 100.0 else null
     val rr = if (valid) kotlin.math.abs(t!! - e!!) / kotlin.math.abs(e!! - s!!) else null
     PanelCard("Position risk calculator") {
@@ -162,6 +166,11 @@ private fun RiskLab() {
         NumberField("Entry price", entry) { entry = it }
         NumberField("Stop level", stop) { stop = it }
         NumberField("Target level", target) { target = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Long", "Short").forEach { side ->
+                FilterChip(selected = direction == side, onClick = { direction = side }, label = { Text(side) })
+            }
+        }
         Divider(color = Muted.copy(alpha = 0.3f))
         if (valid && riskCash != null && rr != null) {
             Text("Planned risk amount: " + String.format(Locale.US, "%.2f", riskCash), color = Accent, fontWeight = FontWeight.Bold)
