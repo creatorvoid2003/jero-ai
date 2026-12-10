@@ -142,6 +142,8 @@ class ScreenCaptureService : Service() {
                 null,
                 captureHandler
             )
+            if (display == null) throw IllegalStateException("Could not create the screen-sharing display.")
+            getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit().putBoolean(SHARE_ACTIVE_KEY, true).apply()
             lastSavedAt = 0L
             handler.postDelayed(sessionTimeout, MAX_SESSION_MS)
         } catch (_: Exception) {
@@ -176,6 +178,7 @@ class ScreenCaptureService : Service() {
     private fun stopCapture(stopProjection: Boolean = true) {
         if (stopping) return
         stopping = true
+        getSharedPreferences(SHARE_STATE_PREFS, MODE_PRIVATE).edit().putBoolean(SHARE_ACTIVE_KEY, false).apply()
         handler.removeCallbacks(sessionTimeout)
         display?.release()
         display = null
@@ -202,6 +205,8 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "jero_result_data"
         const val ACTION_STOP = "com.jeroai.assistant.STOP_SCREEN_SHARE"
         const val SCREENSHOT_FILE = "last_shared_screen.jpg"
+        const val SHARE_STATE_PREFS = "jero_screen_share_state"
+        const val SHARE_ACTIVE_KEY = "active"
         private const val NOTIFICATION_ID = 43
         private const val CAPTURE_INTERVAL_MS = 15_000L
         private const val MAX_SESSION_MS = 10 * 60 * 1000L
