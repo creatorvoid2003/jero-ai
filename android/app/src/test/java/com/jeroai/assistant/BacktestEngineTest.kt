@@ -34,7 +34,10 @@ class BacktestEngineTest {
     }
 
     @Test
-    fun rejectsNegativeFees() {
+    fun rejectsNegativeAndNonFiniteFees() {
         assertNull(runSmaBacktest(sample, 2, 3, -0.01))
+        assertNull(runSmaBacktest(sample, 2, 3, Double.NaN))
+        assertNull(runSmaBacktest(sample, 2, 3, Double.POSITIVE_INFINITY))
+        assertNull(runSmaBacktest(sample, 2, 3, 11.0))
     }
 }
