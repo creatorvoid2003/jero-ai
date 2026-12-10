@@ -226,7 +226,7 @@ private fun OverlayControl(context: Context) {
 
 @Composable
 private fun ScreenCaptureControl(context: Context) {
-    var status by remember { mutableStateOf("Screen sharing is off. JERO only captures after your approval.") }
+    var status by remember { mutableStateOf("Screen sharing is off. Start a session to capture automatically after approval.") }
     val manager = remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
@@ -235,7 +235,7 @@ private fun ScreenCaptureControl(context: Context) {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
-            status = "Approved. Switch to your chart app now; capture starts in 5 seconds."
+            status = "Screen sharing started. JERO saves a new screenshot every 15 seconds for up to 10 minutes. Stop it from the notification."
         } else {
             status = "Screen sharing was cancelled. Nothing was captured."
         }
@@ -243,9 +243,9 @@ private fun ScreenCaptureControl(context: Context) {
     Button(
         onClick = { launcher.launch(manager.createScreenCaptureIntent()) },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("SHARE SCREEN • CAPTURE ONCE") }
+    ) { Text("START AUTOMATIC SCREENSHOTS") }
     Text(status, color = Muted, fontSize = 11.sp)
-    Text("Android shows its own screen-sharing prompt. This first version saves one image privately on this phone; it does not upload or continuously record.", color = Muted, fontSize = 10.sp)
+    Text("After Android permission, JERO updates one private screenshot every 15 seconds for up to 10 minutes. Nothing is uploaded. Use the persistent notification to stop sharing.", color = Muted, fontSize = 10.sp)
 }
 
 
@@ -273,7 +273,7 @@ private fun ScreenCapturePreview(context: Context) {
                 }) { Text("DELETE IMAGE") }
             }
         } else {
-            Text("No screenshot saved yet. Approve a one-time screen capture to preview it here.", color = Muted, fontSize = 12.sp)
+            Text("No screenshot saved yet. Start an approved screen-sharing session to create one.", color = Muted, fontSize = 12.sp)
         }
     }
 }
