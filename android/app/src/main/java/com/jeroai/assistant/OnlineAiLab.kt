@@ -23,7 +23,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object JeroOnlineAi {
-    fun ask(endpoint: String, prompt: String): String = post(endpoint, JSONObject().put("message", prompt).put("client", "jero-android").put("mode", "educational"))
+    fun ask(endpoint: String, prompt: String): String {
+        require(prompt.isNotBlank() && prompt.length <= 8000) { "Enter a question up to 8,000 characters." }
+        return post(endpoint, JSONObject().put("message", prompt).put("client", "jero-android").put("mode", "educational"))
+    }
 
     fun analyzeChart(endpoint: String, imageBytes: ByteArray): String {
         require(imageBytes.isNotEmpty() && imageBytes.size <= 2_000_000) { "Choose a screenshot smaller than 2 MB." }
