@@ -159,17 +159,13 @@ private fun RiskLab() {
     val e = entry.toDoubleOrNull()
     val s = stop.toDoubleOrNull()
     val t = target.toDoubleOrNull()
-    val valid = b != null && r != null && e != null && s != null && t != null &&
-        b.isFinite() && r.isFinite() && e.isFinite() && s.isFinite() && t.isFinite() &&
-        b > 0 && r > 0 && r <= 100 && e > 0 && s > 0 && t > 0 &&
-        if (direction == "Long") (s < e && t > e) else (s > e && t < e)
-    val riskCash = if (valid) b!! * r!! / 100.0 else null
-    val stopDistance = if (valid) kotlin.math.abs(e!! - s!!) else null
-    val rr = if (valid) kotlin.math.abs(t!! - e!!) / kotlin.math.abs(e!! - s!!) else null
-    val theoreticalUnits = if (riskCash != null && stopDistance != null && stopDistance > 0) riskCash / stopDistance else null
-    val illustrativeReward = if (riskCash != null && rr != null) riskCash * rr else null
-    val resultValid = valid && riskCash?.isFinite() == true && stopDistance?.isFinite() == true &&
-        rr?.isFinite() == true && theoreticalUnits?.isFinite() == true && illustrativeReward?.isFinite() == true
+    val metrics = calculateRiskMetrics(b, r, e, s, t, direction == "Long")
+    val resultValid = metrics != null
+    val riskCash = metrics?.riskAmount
+    val stopDistance = metrics?.stopDistance
+    val rr = metrics?.rewardRisk
+    val theoreticalUnits = metrics?.theoreticalUnits
+    val illustrativeReward = metrics?.illustrativeReward
     PanelCard("Position risk calculator") {
         Text("Practice calculations only. This does not recommend a trade or submit orders.", color = Muted, fontSize = 12.sp)
         NumberField("Account balance (simulation)", balance) { balance = it }
