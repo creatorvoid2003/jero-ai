@@ -16,10 +16,11 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 class FloatingAssistantService : Service() {
-    private lateinit var windowManager: WindowManager
+    private val windowManager by lazy(LazyThreadSafetyMode.NONE) {
+        getSystemService(WINDOW_SERVICE) as WindowManager
+    }
     private var bubble: View? = null
     private var panel: View? = null
 
@@ -30,7 +31,6 @@ class FloatingAssistantService : Service() {
             return
         }
         startForeground(NOTIFICATION_ID, buildNotification())
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
     }
 
@@ -51,7 +51,6 @@ class FloatingAssistantService : Service() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(23, 190, 165))
-            setOnClickListener { showPanel() }
             setOnTouchListener(object : View.OnTouchListener {
                 private var startX = 0
                 private var startY = 0
@@ -60,11 +59,18 @@ class FloatingAssistantService : Service() {
                 override fun onTouch(v: View, event: MotionEvent): Boolean {
                     val params = v.layoutParams as WindowManager.LayoutParams
                     when (event.action) {
-                        MotionEvent.ACTION_DOWN -> { startX = params.x; startY = params.y; downX = event.rawX; downY = event.rawY; return true }
+                        MotionEvent.ACTION_DOWN -> {
+                            startX = params.x
+                            startY = params.y
+                            downX = event.rawX
+                            downY = event.rawY
+                            return true
+                        }
                         MotionEvent.ACTION_MOVE -> {
                             params.x = (startX - (event.rawX - downX)).toInt()
                             params.y = (startY + (event.rawY - downY)).toInt()
-                            windowManager.updateViewLayout(v, params); return true
+                            windowManager.updateViewLayout(v, params)
+                            return true
                         }
                         MotionEvent.ACTION_UP -> {
                             if (kotlin.math.abs(event.rawX - downX) < 8 && kotlin.math.abs(event.rawY - downY) < 8) showPanel()
@@ -80,7 +86,10 @@ class FloatingAssistantService : Service() {
     }
 
     private fun showPanel() {
-        if (panel != null) { panel?.visibility = View.VISIBLE; return }
+        if (panel != null) {
+            panel?.visibility = View.VISIBLE
+            return
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 24, 28, 24)
@@ -92,7 +101,7 @@ class FloatingAssistantService : Service() {
             setTextColor(Color.rgb(72, 215, 193))
         }
         val body = TextView(this).apply {
-            text = "Online analysis workspace\n\nOpen JERO AI to analyse a chart or review your plan. This overlay is a companion panel; it does not place or manage trades."
+            text = "Analysis companion\n\nOpen the trading desk to review a chart, study market concepts, or practise a plan. This overlay does not place or manage trades."
             textSize = 13f
             setTextColor(Color.WHITE)
             setPadding(0, 18, 0, 18)
@@ -108,14 +117,25 @@ class FloatingAssistantService : Service() {
                 if (launch != null) startActivity(launch)
             }
         }
-        val close = TextView(this).apply {
-            text = "MINIMIZE"
+        val minimize = TextView(this).apply {
+            text = "MINIMIZE PANEL"
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(0, 12, 0, 4)
             setOnClickListener { panel?.visibility = View.GONE }
         }
-        layout.addView(title); layout.addView(body); layout.addView(open); layout.addView(close)
+        val stop = TextView(this).apply {
+            text = "STOP FLOATING COMPANION"
+            textSize = 12f
+            setTextColor(Color.rgb(255, 145, 145))
+            setPadding(0, 12, 0, 4)
+            setOnClickListener { stopSelf() }
+        }
+        layout.addView(title)
+        layout.addView(body)
+        layout.addView(open)
+        layout.addView(minimize)
+        layout.addView(stop)
         panel = layout
         val params = overlayParams(300, WindowManager.LayoutParams.WRAP_CONTENT).apply {
             flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -137,13 +157,17 @@ class FloatingAssistantService : Service() {
     }
 
     override fun onDestroy() {
-        panel?.let { windowManager.removeView(it) }
-        bubble?.let { windowManager.removeView(it) }
-        panel = null; bubble = null
+        panel?.let { runCatching { windowManager.removeView(it) } }
+        bubble?.let { runCatching { windowManager.removeView(it) } }
+        panel = null
+        bubble = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    companion object { private const val NOTIFICATION_ID = 42 }
+    companion object {
+        private const val NOTIFICATION_ID = 42
+    }
 }
