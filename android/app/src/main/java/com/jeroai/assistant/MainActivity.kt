@@ -1,6 +1,8 @@
 package com.jeroai.assistant
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
@@ -223,24 +225,38 @@ private fun Journal(context: Context) {
 @Composable
 private fun OverlayControl(context: Context) {
     var allowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    var status by remember { mutableStateOf("A visible notification provides the stop control for the floating service.") }
+
+    fun startOverlay() {
+        val service = Intent(context, FloatingAssistantService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
+        status = "Floating companion started. Stop it from its panel or notification."
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startOverlay() else status = "Allow notifications before starting the floating service so its stop control remains available."
+    }
+
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         allowed = Settings.canDrawOverlays(context)
         if (allowed) {
-            val service = Intent(context, FloatingAssistantService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
-        }
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else startOverlay()
+        } else status = "Display-over-other-apps permission was not granted."
     }
+
     Button(onClick = {
-        if (Settings.canDrawOverlays(context)) {
-            val service = Intent(context, FloatingAssistantService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
-        } else {
-            launcher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-        }
+        if (!Settings.canDrawOverlays(context)) {
+            overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+        } else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else startOverlay()
     }, modifier = Modifier.fillMaxWidth()) {
         Text(if (allowed) "START FLOATING COMPANION" else "ENABLE FLOATING COMPANION")
     }
-    Text("Android will ask you to grant display-over-other-apps permission. You can revoke it in Settings.", color = Muted, fontSize = 11.sp)
+    Text(status, color = Muted, fontSize = 11.sp)
+    Text("Android asks for display-over-other-apps permission. On Android 13+, JERO also asks for notification permission so the visible stop action can be shown.", color = Muted, fontSize = 10.sp)
 }
 
 
@@ -248,7 +264,8 @@ private fun OverlayControl(context: Context) {
 private fun ScreenCaptureControl(context: Context) {
     var status by remember { mutableStateOf("Screen sharing is off. Start a session to capture automatically after approval.") }
     val manager = remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+
+    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
             val service = Intent(context, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
@@ -260,8 +277,21 @@ private fun ScreenCaptureControl(context: Context) {
             status = "Screen sharing was cancelled. Nothing was captured."
         }
     }
+
+    fun beginCapture() {
+        captureLauncher.launch(manager.createScreenCaptureIntent())
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginCapture() else status = "Allow notifications before screen sharing so the persistent Stop Sharing control is available."
+    }
+
     Button(
-        onClick = { launcher.launch(manager.createScreenCaptureIntent()) },
+        onClick = {
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else beginCapture()
+        },
         modifier = Modifier.fillMaxWidth()
     ) { Text("START AUTOMATIC SCREENSHOTS") }
     Text(status, color = Muted, fontSize = 11.sp)
