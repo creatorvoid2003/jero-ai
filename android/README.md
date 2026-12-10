@@ -1,31 +1,36 @@
-# JERO AI for Android
+# JERO AI Trading Desk for Android
 
-Native Android application for the JERO AI personal assistant.
+Native Android companion app built with Kotlin and Jetpack Compose.
 
-## Approved feature scope
+## Product boundaries
 
-1. Floating assistant bubble
-2. Offline AI chat
-3. Persistent local memory
-4. Voice interaction
-5. Document intelligence
-6. Personal knowledge base
-7. Online AI connection
-8. Device dashboard
+JERO AI is an educational market-analysis and paper-trading companion. It does not connect to a broker, submit orders, or execute real-money trades. Market information and AI analysis must show their data source and timestamp when connected; the app must never invent live prices.
 
-## Current implementation
+## Current build
 
-Version 0.3.0 is an early Android foundation built with Kotlin and Jetpack Compose.
+Version 0.3.1 is an early trading-desk foundation.
 
-- The home screen shows the eight approved feature areas.
-- Local memory lets the user save and delete notes in private app storage. Notes do not require internet access.
-- The floating assistant can request Android's display-over-other-apps permission, launch a foreground service, show a movable bubble, expand to a small panel, and stop from its close control.
-- The floating panel is a shell only. It does not yet run AI chat or connect to the local memory screen.
-- Offline model inference, voice, document import, online providers and device monitoring are not implemented yet.
+Implemented:
+- Dark trading-desk home screen with Overview, Risk Lab and Journal sections.
+- Educational risk/reward calculator using user-entered simulation values.
+- Local paper-trade journal stored in app-private preferences.
+- User-enabled floating bubble and companion panel, with an explicit stop control.
+- Android MediaProjection screen-sharing session, started only after the Android system consent prompt.
+- During an approved session, one latest screenshot is saved locally every 15 seconds, for up to 10 minutes. A persistent notification provides Stop Sharing.
+- Screen capture is downscaled before image buffering and stored as a compressed JPEG in app-private storage. It is not uploaded.
+- Live watchlist values are intentionally absent until a verified data provider is connected.
+
+Not yet implemented:
+- AI chart interpretation and a connected online AI service.
+- Verified live market data and source/staleness indicators.
+- Full paper-trading simulator, strategy backtesting and performance analytics.
+- Searchable knowledge base, document import and learning resources.
+- Automated screenshot preview refresh and chart-specific cropping/OCR.
+- Device-level runtime verification on supported phones.
 
 ## Build
 
-The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Jetpack Compose and Java 17. Build a debug APK with:
+The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Jetpack Compose and Java 17.
 
 ```bash
 gradle assembleDebug
@@ -33,23 +38,25 @@ gradle assembleDebug
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions builds the debug APK and publishes it as the `jero-ai-debug-apk` workflow artifact. The workflow retries the build to handle temporary Maven dependency rate limits.
+GitHub Actions builds a debug APK and publishes it as the `jero-ai-debug-apk` artifact.
 
-## Architecture and next steps
+## Architecture
 
-- UI: Jetpack Compose
-- Local persistence: currently SharedPreferences for a small first-stage note store; migrate to Room when structured searchable memory is added
-- Document import: Android Storage Access Framework
-- Overlay: user-granted `SYSTEM_ALERT_WINDOW` permission and a user-visible foreground service
-- Offline inference: evaluate a small quantized model and supported Android runtime only after checking physical RAM, free storage, heat and response speed on the target phone
-- Voice: Android speech APIs, with offline availability depending on installed language services
-- Online AI: optional provider adapter; credentials must not be embedded in the APK
+- UI: Jetpack Compose.
+- Floating overlay: user-granted `SYSTEM_ALERT_WINDOW` and a visible foreground service.
+- Screen sharing: Android MediaProjection consent, a visible media-projection foreground service, a persistent stop notification, and a bounded session.
+- Local journal: app-private SharedPreferences for the current small dataset.
+- Future structured data: use Room with migrations and explicit export/delete controls.
+- Online AI: use a backend proxy; provider credentials must never be embedded in the APK.
+- Market data: use a documented provider adapter; retain provider, instrument, timestamp, and stale-data status with every quote.
 
 ## Privacy and resource rules
 
-- Do not request broad storage access; use Android's document picker.
-- Keep local memories on-device and provide review/delete controls.
-- Make online processing opt-in and disclose what is sent.
+- Screen capture is user-initiated, system-approved, visible, stoppable, time-limited, and local-only in this version.
+- Never capture other apps invisibly or start screen sharing at boot.
+- Do not request broad storage access; use Android's document picker for future imports.
+- Keep user notes and journal entries in app-private storage and provide clear/delete controls.
+- Make any future cloud processing opt-in and disclose what leaves the device.
 - Do not keep the microphone active invisibly.
-- Respect Android background execution, battery and thermal limits.
-- The user can stop the floating assistant from its expanded panel or Android's app controls.
+- Respect Android background execution, battery, memory and thermal limits.
+- Do not implement broker order placement or real-money execution.
