@@ -1,0 +1,40 @@
+package com.jeroai.assistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BacktestEngineTest {
+    private val sample = listOf(10.0, 9.0, 8.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 11.0, 10.0, 9.0, 8.0, 7.0, 6.0, 7.0, 8.0, 9.0, 10.0).map(::Candle)
+
+    @Test
+    fun rejectsInvalidPeriodsAndInsufficientData() {
+        assertNull(runSmaBacktest(sample, 0, 3, 0.0))
+        assertNull(runSmaBacktest(sample, 3, 3, 0.0))
+        assertNull(runSmaBacktest(sample.take(5), 2, 4, 0.0))
+    }
+
+    @Test
+    fun returnsClosedTradeStatistics() {
+        val result = runSmaBacktest(sample, 2, 3, 0.0)
+        assertNotNull(result)
+        assertEquals(1, result!!.trades)
+        assertEquals(result.trades, result.wins + result.losses)
+        assertTrue(result.netPercent.isFinite())
+        assertTrue(result.maxDrawdown >= 0.0)
+    }
+
+    @Test
+    fun feesDoNotImproveTheSameLongOnlyResult() {
+        val free = runSmaBacktest(sample, 2, 3, 0.0)!!
+        val withFees = runSmaBacktest(sample, 2, 3, 0.1)!!
+        assertTrue(withFees.netPercent < free.netPercent)
+    }
+
+    @Test
+    fun rejectsNegativeFees() {
+        assertNull(runSmaBacktest(sample, 2, 3, -0.01))
+    }
+}
