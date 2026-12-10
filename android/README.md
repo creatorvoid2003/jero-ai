@@ -15,6 +15,8 @@ Implemented:
 - Educational risk/reward calculator using user-entered simulation values.
 - Offline learning coach with a small built-in library covering market structure, support/resistance, indicators, risk/reward, journaling and backtesting.
 - Local paper-trading lab with long/short example validation, hypothetical R-multiple calculations, outcome records and basic review counts.
+- Local CSV historical simulator for a basic long-only moving-average crossover, with configurable periods and assumed per-side fee, closed-trade counts, net change and observed drawdown.
+- Screenshot preview checks for a newly saved image while the desk is open.
 - Local paper-trade journal stored in app-private preferences.
 - User-enabled floating bubble and companion panel, with an explicit stop control.
 - Android MediaProjection screen-sharing session, started only after the Android system consent prompt.
@@ -25,7 +27,7 @@ Implemented:
 Not yet implemented:
 - AI chart interpretation and a connected online AI service.
 - Verified live market data and source/staleness indicators.
-- Full strategy backtesting and expanded performance analytics.
+- Expanded backtesting (more strategies, full OHLC execution modelling, slippage/spread/tax models, robust out-of-sample testing) and richer performance analytics.
 - Searchable knowledge base, document import and learning resources.
 - Automated screenshot preview refresh and chart-specific cropping/OCR.
 - Device-level runtime verification on supported phones.
