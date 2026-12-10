@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
@@ -52,6 +53,7 @@ private fun TradingDesk(context: Context) {
                 Text("Study the market. Test your plan. You control every decision.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 OverlayControl(context)
+                ScreenCaptureControl(context)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Overview", "Risk Lab", "Journal").forEach { tab ->
@@ -214,4 +216,29 @@ private fun OverlayControl(context: Context) {
         Text(if (allowed) "START FLOATING COMPANION" else "ENABLE FLOATING COMPANION")
     }
     Text("Android will ask you to grant display-over-other-apps permission. You can revoke it in Settings.", color = Muted, fontSize = 11.sp)
+}
+
+
+@Composable
+private fun ScreenCaptureControl(context: Context) {
+    var status by remember { mutableStateOf("Screen sharing is off. JERO only captures after your approval.") }
+    val manager = remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            val service = Intent(context, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
+            status = "Approved. Capturing one screen image…"
+        } else {
+            status = "Screen sharing was cancelled. Nothing was captured."
+        }
+    }
+    Button(
+        onClick = { launcher.launch(manager.createScreenCaptureIntent()) },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("SHARE SCREEN • CAPTURE ONCE") }
+    Text(status, color = Muted, fontSize = 11.sp)
+    Text("Android shows its own screen-sharing prompt. This first version saves one image privately on this phone; it does not upload or continuously record.", color = Muted, fontSize = 10.sp)
 }
