@@ -3,6 +3,7 @@ package com.jeroai.assistant
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
@@ -34,7 +35,13 @@ class FloatingAssistantService : Service() {
         showBubble()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_NOT_STICKY
+    }
 
     private fun overlayParams(width: Int, height: Int) = WindowManager.LayoutParams(
         width, height,
@@ -149,10 +156,19 @@ class FloatingAssistantService : Service() {
             val channel = NotificationChannel(channelId, "JERO AI floating companion", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
+        val stopIntent = Intent(this, FloatingAssistantService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            42,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, channelId) else Notification.Builder(this)
         return builder.setContentTitle("JERO AI Trading Companion")
             .setContentText("Floating companion is active")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "STOP COMPANION", stopPendingIntent)
+            .setOngoing(true)
             .build()
     }
 
@@ -168,6 +184,7 @@ class FloatingAssistantService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        const val ACTION_STOP = "com.jeroai.assistant.STOP_FLOATING_COMPANION"
         private const val NOTIFICATION_ID = 42
     }
 }
