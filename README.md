@@ -1,48 +1,44 @@
-# JERO AI
+# JERO AI — Android Assistant
 
-**Intelligence. Innovation. Infinite Possibilities.**
+JERO AI is a native Android personal assistant built with Kotlin and Jetpack Compose.
 
-JERO AI is an AI technology company in development, with a hybrid business model combining AI-powered services, software products and a long-term ecosystem of specialist AI agents.
+## Android application
 
-## Current foundation
+All application source code and build configuration live in `android/`.
 
-- Responsive corporate landing page: `index.html`
-- Agency OS frontend preview: `dashboard.html`
-- Shared design system: `assets/css/styles.css`
-- Small navigation and utility interactions: `assets/js/app.js`
+- **Floating assistant:** user-enabled overlay bubble and compact panel.
+- **Local memory:** private on-device notes with save, view and delete controls.
+- **Offline AI chat:** planned; no on-device language model is integrated yet.
+- **Voice interaction, document intelligence, knowledge base, online AI and device dashboard:** planned.
 
-## Company divisions
+## Build
 
-1. JERO AI Labs
-2. JERO AI Development
-3. JERO AI Automation
-4. JERO AI Agents
-5. JERO AI Intelligence
-6. JERO AI Creative
-7. JERO AI Business Solutions
-8. JERO AI Academy
+The project uses Gradle, Android Gradle Plugin, Kotlin and Java 17. Open the `android/` directory in Android Studio, or use the GitHub Actions workflow at `.github/workflows/android.yml` to build a debug APK.
 
-## Run locally
+## Current status
 
-Open `index.html` in a browser or use a static local development server.
+The Android foundation and initial floating overlay implementation are in progress. The APK build must pass and the app must be tested on a physical device before the overlay is considered verified.
 
-## Deployment
+The floating panel is currently a UI shell; it does not yet run an AI model or connect to local memory. The saved notes feature is local storage, not AI-powered persistent memory.
 
-The site is static and can be deployed using GitHub Pages. In GitHub, open **Settings → Pages**, select **Deploy from a branch**, choose `main` and `/ (root)`, then save.
+## Device constraints
 
-## Important implementation status
+The first target device has limited physical RAM, so offline model selection will prioritize small quantized models and CPU-friendly inference. Virtual RAM is not treated as a substitute for physical RAM.
 
-The Agency OS dashboard is currently a frontend preview. It does **not** yet provide live authentication, database persistence, AI model execution, billing, or agent orchestration. These must be implemented and tested before being represented as operational.
+## Privacy and security
 
-## Planned next steps
+- Local notes are stored in app-private storage.
+- Overlay permission is requested from the user and is optional.
+- Online AI integration will be opt-in.
+- Provider secrets must never be embedded in the APK.
 
-1. Connect Supabase authentication and database with least-privilege Row Level Security.
-2. Add administrator and member roles.
-3. Implement agent registry, projects and task tables.
-4. Connect one AI provider through a secure server-side function; never expose secret API keys in browser code.
-5. Build human approval, audit logs, usage limits and error handling.
-6. Test mobile, desktop, security and deployment workflows.
+## Roadmap
 
-## Design
-
-Global enterprise identity using midnight navy, enterprise blue, electric cyan, silver and white. Mobile-first responsive layouts with accessible navigation and reduced reliance on external dependencies.
+1. Complete and verify the Android foundation.
+2. Finish and test the floating assistant overlay.
+3. Add a lightweight offline inference engine after device-capability checks.
+4. Connect local memory and a searchable knowledge base.
+5. Add on-demand voice and document features.
+6. Add optional online AI providers securely.
+7. Add a device and resource dashboard.
+8. Test, document and release the APK.
