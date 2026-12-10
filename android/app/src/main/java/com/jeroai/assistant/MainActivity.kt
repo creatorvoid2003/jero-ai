@@ -1,9 +1,10 @@
 package com.jeroai.assistant
 
+import android.content.Context
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,17 +16,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -33,6 +44,8 @@ private val Navy = Color(0xFF07111F)
 private val Panel = Color(0xFF111F32)
 private val Cyan = Color(0xFF45D7E8)
 private val Muted = Color(0xFF9AAFC4)
+private const val MEMORY_PREFS = "jero_local_memory"
+private const val MEMORY_KEY = "saved_notes"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                JeroHome()
+                JeroHome(this)
             }
         }
     }
@@ -56,7 +69,7 @@ private data class Feature(val name: String, val description: String, val state:
 private val features = listOf(
     Feature("Floating assistant bubble", "Reach JERO AI above other apps.", "Planned"),
     Feature("Offline AI chat", "Chat with an on-device model without internet.", "Planned"),
-    Feature("Persistent local memory", "Keep selected memories on this device.", "Planned"),
+    Feature("Persistent local memory", "Save and manage notes on this device.", "Working"),
     Feature("Voice interaction", "Speak to JERO AI and hear responses.", "Planned"),
     Feature("Document intelligence", "Import and understand your documents.", "Planned"),
     Feature("Personal knowledge base", "Search your saved notes and files.", "Planned"),
@@ -65,7 +78,7 @@ private val features = listOf(
 )
 
 @Composable
-private fun JeroHome() {
+private fun JeroHome(context: Context) {
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
@@ -92,16 +105,89 @@ private fun JeroHome() {
                         Spacer(Modifier.height(12.dp))
                         Text("JERO is being prepared for this device.", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
-                        Text("The app shell is in place. Offline intelligence and device integrations will be added in the next stages.", color = Muted, fontSize = 13.sp)
+                        Text("Local memory is now available. Offline AI and device integrations will be added in later stages.", color = Muted, fontSize = 13.sp)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text("LOCAL MEMORY", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
+            }
+            item { LocalMemoryPanel(context) }
+            item {
                 Spacer(Modifier.height(8.dp))
                 Text("YOUR FEATURES", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
             }
             items(features) { feature -> FeatureCard(feature) }
             item {
                 Spacer(Modifier.height(12.dp))
-                Text("JERO AI • VERSION 0.1.0", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 28.dp))
+                Text("JERO AI • VERSION 0.2.0", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 28.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMemoryPanel(context: Context) {
+    val preferences = remember(context) {
+        context.getSharedPreferences(MEMORY_PREFS, Context.MODE_PRIVATE)
+    }
+    val memories = remember {
+        mutableStateListOf<String>().apply {
+            addAll(preferences.getStringSet(MEMORY_KEY, emptySet())?.toList().orEmpty())
+        }
+    }
+    var draft by remember { mutableStateOf("") }
+
+    fun persist() {
+        preferences.edit().putStringSet(MEMORY_KEY, memories.toSet()).apply()
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Save a note on this phone", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("These notes stay in JERO AI's private app storage on this device.", color = Muted, fontSize = 12.sp)
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Write a memory or note") },
+                minLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+            )
+            Button(
+                onClick = {
+                    val note = draft.trim()
+                    if (note.isNotEmpty() && note !in memories) {
+                        memories.add(0, note)
+                        persist()
+                        draft = ""
+                    }
+                },
+                enabled = draft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save to local memory")
+            }
+            if (memories.isEmpty()) {
+                Text("No saved memories yet.", color = Muted, fontSize = 12.sp)
+            } else {
+                memories.forEach { note ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(note, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                        TextButton(onClick = {
+                            memories.remove(note)
+                            persist()
+                        }) {
+                            Text("Delete", color = Cyan)
+                        }
+                    }
+                }
             }
         }
     }
