@@ -235,7 +235,7 @@ private fun ScreenCaptureControl(context: Context) {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service) else context.startService(service)
-            status = "Approved. Capturing one screen image…"
+            status = "Approved. Switch to your chart app now; capture starts in 5 seconds."
         } else {
             status = "Screen sharing was cancelled. Nothing was captured."
         }
