@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.abs
 
-private data class Candle(val close: Double)
-private data class BacktestSummary(val trades: Int, val wins: Int, val losses: Int, val netPercent: Double, val maxDrawdown: Double)
+internal data class Candle(val close: Double)
+internal data class BacktestSummary(val trades: Int, val wins: Int, val losses: Int, val netPercent: Double, val maxDrawdown: Double)
 
 private fun parseCandles(context: Context, uri: Uri): List<Candle> {
     val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLines() } ?: return emptyList()
@@ -39,7 +39,7 @@ private fun parseCandles(context: Context, uri: Uri): List<Candle> {
     }.take(10000)
 }
 
-private fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePercent: Double): BacktestSummary? {
+internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePercent: Double): BacktestSummary? {
     if (fast < 2 || slow <= fast || candles.size <= slow + 2 || feePercent < 0) return null
     var position = false
     var entry = 0.0
