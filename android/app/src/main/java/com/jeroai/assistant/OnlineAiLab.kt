@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import android.util.Base64
 import java.io.File
+import java.io.ByteArrayOutputStream
 
 import android.content.Context
 import org.json.JSONObject
@@ -47,9 +48,17 @@ object JeroOnlineAi {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.use { input ->
-                val bytes = input.readNBytes(64 * 1024 + 1)
-                if (bytes.size > 64 * 1024) throw IllegalStateException("Backend response exceeded the 64 KB safety limit.")
-                bytes.toString(Charsets.UTF_8)
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 64 * 1024) throw IllegalStateException("Backend response exceeded the 64 KB safety limit.")
+                    output.write(buffer, 0, count)
+                }
+                output.toString("UTF-8")
             }.orEmpty()
             if (code !in 200..299) {
                 val detail = runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
@@ -176,6 +185,7 @@ fun OnlineAiLab(context: Context) {
                     scope.launch {
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             runCatching {
+                                require(screenshotFile.exists() && screenshotFile.length() in 1..2_000_000) { "The saved screenshot is missing or exceeds 2 MB." }
                                 val bytes = screenshotFile.readBytes()
                                 JeroOnlineAi.analyzeChart(savedEndpoint, bytes)
                             }
