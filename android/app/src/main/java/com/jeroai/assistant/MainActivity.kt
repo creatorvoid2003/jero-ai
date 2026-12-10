@@ -270,16 +270,28 @@ private fun OverlayControl(context: Context) {
 }
 
 
+private fun isScreenShareActive(prefs: android.content.SharedPreferences): Boolean {
+    val active = prefs.getBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false)
+    if (!active) return false
+    val startedAt = prefs.getLong(ScreenCaptureService.SHARE_STARTED_AT_KEY, 0L)
+    val expired = startedAt <= 0L || System.currentTimeMillis() - startedAt > ScreenCaptureService.MAX_SESSION_MS + 30_000L
+    if (expired) {
+        prefs.edit().putBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false).putLong(ScreenCaptureService.SHARE_STARTED_AT_KEY, 0L).apply()
+        return false
+    }
+    return true
+}
+
 @Composable
 private fun ScreenCaptureControl(context: Context) {
     val sharePrefs = remember(context) { context.getSharedPreferences(ScreenCaptureService.SHARE_STATE_PREFS, Context.MODE_PRIVATE) }
-    var sharing by remember { mutableStateOf(sharePrefs.getBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false)) }
+    var sharing by remember { mutableStateOf(isScreenShareActive(sharePrefs)) }
     var status by remember { mutableStateOf("Screen sharing is off. Start a session to capture automatically after approval.") }
     val manager = remember(context) { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
 
     LaunchedEffect(sharePrefs) {
         while (true) {
-            sharing = sharePrefs.getBoolean(ScreenCaptureService.SHARE_ACTIVE_KEY, false)
+            sharing = isScreenShareActive(sharePrefs)
             delay(1500)
         }
     }
