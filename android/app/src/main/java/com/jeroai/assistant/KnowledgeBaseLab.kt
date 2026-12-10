@@ -124,6 +124,11 @@ fun KnowledgeBaseLab(context: Context) {
                     Text(DateFormat.getDateTimeInstance().format(Date(doc.id)), color = Color(0xFF9BAFC4), fontSize = 10.sp)
                     Text(doc.content.take(500) + if (doc.content.length > 500) "…" else "", color = Color.White, fontSize = 11.sp)
                     TextButton(onClick = { pendingReview = doc }) { Text("ASK AI TO EXPLAIN") }
+                    TextButton(onClick = {
+                        documents = documents.filterNot { it.id == doc.id }
+                        prefs.edit().putString("documents", encodeDocuments(documents)).apply()
+                        status = "Document removed from the local knowledge base."
+                    }) { Text("DELETE DOCUMENT") }
                 }
                 androidx.compose.material3.Divider(color = Color(0xFF9BAFC4).copy(alpha = 0.2f))
             }
