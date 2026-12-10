@@ -39,7 +39,9 @@ fun PaperTradingLab(context: Context) {
     val e = entry.toDoubleOrNull()
     val s = stop.toDoubleOrNull()
     val t = target.toDoubleOrNull()
-    val valid = e != null && s != null && t != null && e > 0 && s > 0 && t > 0 && e != s && if (direction == "Long") (s < e && t > e) else (s > e && t < e)
+    val valid = e != null && s != null && t != null &&
+        e.isFinite() && s.isFinite() && t.isFinite() && e > 0 && s > 0 && t > 0 &&
+        if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val rMultiple = if (valid) abs(t!! - e!!) / abs(e!! - s!!) else null
     val lines = records.lines().filter { it.isNotBlank() }
     val wins = lines.count { it.startsWith("Win|") }
