@@ -25,6 +25,7 @@ class ScreenCaptureService : Service() {
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var thread: HandlerThread? = null
+    private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (Build.VERSION.SDK_INT >= 29) {
@@ -49,35 +50,53 @@ class ScreenCaptureService : Service() {
             val handler = Handler(thread!!.looper)
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             projection?.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { stopCapture() }
+                override fun onStop() { stopCapture(stopProjection = false) }
             }, handler)
-            display = projection?.createVirtualDisplay(
-                "JERO-one-time-screen-share", width, height, density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
-            )
-            reader?.setOnImageAvailableListener({ source ->
-                val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-                try {
-                    val plane = image.planes[0]
-                    val buffer = plane.buffer
-                    val pixelStride = plane.pixelStride
-                    val rowStride = plane.rowStride
-                    val paddedWidth = rowStride / pixelStride
-                    val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-                    padded.copyPixelsFromBuffer(buffer)
-                    val bitmap = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-                    padded.recycle()
-                    val file = File(filesDir, "last_shared_screen.png")
-                    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    bitmap.recycle()
-                    Handler(mainLooper).post { Toast.makeText(this, "One screen image saved privately in JERO AI.", Toast.LENGTH_LONG).show() }
-                } catch (_: Exception) {
-                    Handler(mainLooper).post { Toast.makeText(this, "Could not save the screen image.", Toast.LENGTH_LONG).show() }
-                } finally {
-                    image.close()
-                    stopCapture()
-                }
-            }, handler)
+
+            // Give the user five seconds to switch from JERO to the chart app.
+            handler.postDelayed({
+                val activeProjection = projection ?: return@postDelayed
+                reader?.setOnImageAvailableListener({ source ->
+                    val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    try {
+                        val plane = image.planes[0]
+                        val buffer = plane.buffer
+                        val pixelStride = plane.pixelStride
+                        val rowStride = plane.rowStride
+                        val paddedWidth = rowStride / pixelStride
+                        val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+                        padded.copyPixelsFromBuffer(buffer)
+                        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+                        padded.recycle()
+
+                        // Keep the saved preview modest in size for lower-memory phones.
+                        val saved = if (cropped.width > MAX_IMAGE_WIDTH) {
+                            val scaledHeight = (cropped.height * (MAX_IMAGE_WIDTH.toFloat() / cropped.width)).toInt().coerceAtLeast(1)
+                            Bitmap.createScaledBitmap(cropped, MAX_IMAGE_WIDTH, scaledHeight, true).also { cropped.recycle() }
+                        } else cropped
+
+                        val file = File(filesDir, "last_shared_screen.png")
+                        FileOutputStream(file).use { saved.compress(Bitmap.CompressFormat.PNG, 90, it) }
+                        saved.recycle()
+                        Handler(mainLooper).post {
+                            Toast.makeText(this, "Chart screen image saved privately in JERO AI.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (_: Exception) {
+                        Handler(mainLooper).post {
+                            Toast.makeText(this, "Could not save the screen image.", Toast.LENGTH_LONG).show()
+                        }
+                    } finally {
+                        image.close()
+                        stopCapture()
+                        stopSelf()
+                    }
+                }, handler)
+
+                display = activeProjection.createVirtualDisplay(
+                    "JERO-one-time-screen-share", width, height, density,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
+                )
+            }, SWITCH_DELAY_MS)
         } catch (_: Exception) {
             stopCapture()
             stopSelf()
@@ -93,18 +112,22 @@ class ScreenCaptureService : Service() {
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
         return builder.setContentTitle("JERO AI screen sharing")
-            .setContentText("Capturing one image after your approval")
+            .setContentText("Switch to your chart app. One image will be captured in five seconds.")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
     }
 
-    private fun stopCapture() {
+    private fun stopCapture(stopProjection: Boolean = true) {
+        if (stopping) return
+        stopping = true
         display?.release()
         display = null
+        reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
-        projection?.stop()
+        val activeProjection = projection
         projection = null
+        if (stopProjection) activeProjection?.stop()
         thread?.quitSafely()
         thread = null
     }
@@ -120,5 +143,7 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "jero_result_code"
         const val EXTRA_RESULT_DATA = "jero_result_data"
         private const val NOTIFICATION_ID = 43
+        private const val SWITCH_DELAY_MS = 5_000L
+        private const val MAX_IMAGE_WIDTH = 1280
     }
 }
