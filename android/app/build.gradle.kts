@@ -12,8 +12,8 @@ android {
         applicationId = "com.jeroai.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.4.0"
+        versionCode = 14
+        versionName = "0.4.1"
     }
 
     compileOptions {
