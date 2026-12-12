@@ -56,21 +56,19 @@ internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
     }.take(10000)
 }
 
-private fun buildBacktestSummary(returns: List<Double>, maxDrawdown: Double, equity: Double): BacktestSummary {
+private fun buildBacktestSummary(returns: List<Double>, maxDrawdown: Double, equity: Double): BacktestSummary? {
+    if (!equity.isFinite() || equity <= 0.0 || !maxDrawdown.isFinite() || maxDrawdown !in 0.0..1.0 || returns.any { !it.isFinite() }) return null
     val wins = returns.count { it > 0.0 }
     val losses = returns.count { it <= 0.0 }
-    val grossWins = returns.filter { it > 0.0 }.sum()
-    val grossLosses = abs(returns.filter { it <= 0.0 }.sum())
-    return BacktestSummary(
-        trades = returns.size,
-        wins = wins,
-        losses = losses,
-        netPercent = (equity - 1.0) * 100.0,
-        maxDrawdown = maxDrawdown * 100.0,
-        winRatePercent = if (returns.isEmpty()) 0.0 else wins.toDouble() / returns.size * 100.0,
-        averageTradePercent = if (returns.isEmpty()) 0.0 else returns.average(),
-        profitFactor = if (grossLosses > 0.0) grossWins / grossLosses else null
-    )
+    val grossWins = returns.filter { it > 0.0 }.fold(0.0) { total, value -> total + value }
+    val grossLosses = abs(returns.filter { it <= 0.0 }.fold(0.0) { total, value -> total + value })
+    val netPercent = (equity - 1.0) * 100.0
+    val drawdownPercent = maxDrawdown * 100.0
+    val winRate = if (returns.isEmpty()) 0.0 else wins.toDouble() / returns.size * 100.0
+    val average = if (returns.isEmpty()) 0.0 else returns.average()
+    val factor = if (grossLosses > 0.0) grossWins / grossLosses else null
+    if (!grossWins.isFinite() || !grossLosses.isFinite() || !netPercent.isFinite() || !drawdownPercent.isFinite() || !winRate.isFinite() || !average.isFinite() || (factor != null && !factor.isFinite())) return null
+    return BacktestSummary(returns.size, wins, losses, netPercent, drawdownPercent, winRate, average, factor)
 }
 
 internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePercent: Double): BacktestSummary? {
@@ -84,10 +82,11 @@ internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePerc
     val returns = mutableListOf<Double>()
 
     for (i in slow until candles.size) {
-        val fastNow = candles.subList(i - fast + 1, i + 1).map { it.close }.average()
-        val slowNow = candles.subList(i - slow + 1, i + 1).map { it.close }.average()
-        val fastPrev = candles.subList(i - fast, i).map { it.close }.average()
-        val slowPrev = candles.subList(i - slow, i).map { it.close }.average()
+        val fastNow = candles.subList(i - fast + 1, i + 1).sumOf { it.close / fast }
+        val slowNow = candles.subList(i - slow + 1, i + 1).sumOf { it.close / slow }
+        val fastPrev = candles.subList(i - fast, i).sumOf { it.close / fast }
+        val slowPrev = candles.subList(i - slow, i).sumOf { it.close / slow }
+        if (!fastNow.isFinite() || !slowNow.isFinite() || !fastPrev.isFinite() || !slowPrev.isFinite()) return null
         val crossedUp = fastPrev <= slowPrev && fastNow > slowNow
         val crossedDown = fastPrev >= slowPrev && fastNow < slowNow
         val price = candles[i].close
@@ -95,11 +94,15 @@ internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePerc
         if (!position && crossedUp) {
             position = true
             entry = price * (1 + feePercent / 100.0)
+            if (!entry.isFinite() || entry <= 0.0) return null
         } else if (position && crossedDown) {
             val exit = price * (1 - feePercent / 100.0)
             val tradeReturn = exit / entry
-            equity *= tradeReturn
-            returns.add((tradeReturn - 1.0) * 100.0)
+            val tradePercent = (tradeReturn - 1.0) * 100.0
+            val nextEquity = equity * tradeReturn
+            if (!exit.isFinite() || exit <= 0.0 || !tradeReturn.isFinite() || tradeReturn <= 0.0 || !tradePercent.isFinite() || !nextEquity.isFinite() || nextEquity <= 0.0) return null
+            equity = nextEquity
+            returns.add(tradePercent)
             position = false
             peak = maxOf(peak, equity)
             maxDrawdown = maxOf(maxDrawdown, (peak - equity) / peak)
@@ -127,11 +130,15 @@ internal fun runRsiBacktest(candles: List<Candle>, period: Int, feePercent: Doub
         if (!position && previousRsi > 30.0 && currentRsi <= 30.0) {
             position = true
             entry = price * (1 + feePercent / 100.0)
+            if (!entry.isFinite() || entry <= 0.0) return null
         } else if (position && previousRsi < 50.0 && currentRsi >= 50.0) {
             val exit = price * (1 - feePercent / 100.0)
             val tradeReturn = exit / entry
-            equity *= tradeReturn
-            returns.add((tradeReturn - 1.0) * 100.0)
+            val tradePercent = (tradeReturn - 1.0) * 100.0
+            val nextEquity = equity * tradeReturn
+            if (!exit.isFinite() || exit <= 0.0 || !tradeReturn.isFinite() || tradeReturn <= 0.0 || !tradePercent.isFinite() || !nextEquity.isFinite() || nextEquity <= 0.0) return null
+            equity = nextEquity
+            returns.add(tradePercent)
             position = false
             peak = maxOf(peak, equity)
             maxDrawdown = maxOf(maxDrawdown, (peak - equity) / peak)
