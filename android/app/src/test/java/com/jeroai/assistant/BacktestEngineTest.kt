@@ -45,6 +45,24 @@ class BacktestEngineTest {
     }
 
     @Test
+    fun rejectsFinitePricesThatCauseUnrepresentableTradeReturns() {
+        val extreme = listOf(
+            1e300, 1e-300, 1e-300, 1e300, 1e300, 1e-300,
+            1e-300, 1e-300, 1e-300, 1e-300
+        ).map(::Candle)
+        assertNull(runSmaBacktest(extreme, 2, 3, 0.0))
+    }
+
+    @Test
+    fun handlesVeryLargeConstantPricesWithoutOverflowingMovingAverages() {
+        val largeFlat = List(40) { Candle(Double.MAX_VALUE) }
+        val result = runSmaBacktest(largeFlat, 2, 3, 0.0)
+        assertNotNull(result)
+        assertEquals(0, result!!.trades)
+        assertEquals(0.0, result.netPercent, 0.0)
+    }
+
+    @Test
     fun rejectsNegativeAndNonFiniteFees() {
         assertNull(runSmaBacktest(sample, 2, 3, -0.01))
         assertNull(runSmaBacktest(sample, 2, 3, Double.NaN))
