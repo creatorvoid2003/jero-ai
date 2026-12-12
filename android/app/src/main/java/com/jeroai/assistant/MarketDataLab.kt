@@ -30,6 +30,8 @@ private object JeroMarketData {
             .build()
         val connection = (URL(uri.toString()).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            instanceFollowRedirects = false
+            useCaches = false
             connectTimeout = 10000
             readTimeout = 12000
             setRequestProperty("Accept", "application/json")
