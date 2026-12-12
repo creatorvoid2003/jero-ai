@@ -46,6 +46,8 @@ object JeroOnlineAi {
         }
         val connection = (URL(endpoint.trim()).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
+            useCaches = false
             connectTimeout = 12000
             readTimeout = 20000
             doOutput = true
