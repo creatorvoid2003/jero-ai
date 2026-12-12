@@ -56,6 +56,13 @@ internal fun parseCandles(context: Context, uri: Uri): List<Candle> {
     }.take(10000)
 }
 
+private fun stablePositiveMean(values: List<Double>): Double {
+    val scale = values.maxOrNull() ?: return Double.NaN
+    if (!scale.isFinite() || scale <= 0.0) return Double.NaN
+    val normalizedMean = (values.sumOf { it / scale } / values.size).coerceIn(0.0, 1.0)
+    return scale * normalizedMean
+}
+
 private fun buildBacktestSummary(returns: List<Double>, maxDrawdown: Double, equity: Double): BacktestSummary? {
     if (!equity.isFinite() || equity <= 0.0 || !maxDrawdown.isFinite() || maxDrawdown !in 0.0..1.0 || returns.any { !it.isFinite() }) return null
     val wins = returns.count { it > 0.0 }
@@ -82,10 +89,10 @@ internal fun runSmaBacktest(candles: List<Candle>, fast: Int, slow: Int, feePerc
     val returns = mutableListOf<Double>()
 
     for (i in slow until candles.size) {
-        val fastNow = candles.subList(i - fast + 1, i + 1).sumOf { it.close / fast }
-        val slowNow = candles.subList(i - slow + 1, i + 1).sumOf { it.close / slow }
-        val fastPrev = candles.subList(i - fast, i).sumOf { it.close / fast }
-        val slowPrev = candles.subList(i - slow, i).sumOf { it.close / slow }
+        val fastNow = stablePositiveMean(candles.subList(i - fast + 1, i + 1).map { it.close })
+        val slowNow = stablePositiveMean(candles.subList(i - slow + 1, i + 1).map { it.close })
+        val fastPrev = stablePositiveMean(candles.subList(i - fast, i).map { it.close })
+        val slowPrev = stablePositiveMean(candles.subList(i - slow, i).map { it.close })
         if (!fastNow.isFinite() || !slowNow.isFinite() || !fastPrev.isFinite() || !slowPrev.isFinite()) return null
         val crossedUp = fastPrev <= slowPrev && fastNow > slowNow
         val crossedDown = fastPrev >= slowPrev && fastNow < slowNow
