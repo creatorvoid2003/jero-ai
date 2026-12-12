@@ -38,6 +38,19 @@ class IndicatorEngineTest {
     }
 
     @Test
+    fun largeFiniteValuesDoNotOverflowIndicatorAverages() {
+        val large = List(20) { Double.MAX_VALUE }
+        assertEquals(Double.MAX_VALUE, simpleMovingAverage(large, 10)!!, 0.0)
+        assertEquals(50.0, relativeStrengthIndex(large, 5)!!, 0.0001)
+    }
+
+    @Test
+    fun rsiRejectsOverflowingPriceChanges() {
+        val values = listOf(-Double.MAX_VALUE, Double.MAX_VALUE, 1.0, 2.0, 3.0, 4.0)
+        assertNull(relativeStrengthIndex(values, 2))
+    }
+
+    @Test
     fun rsiRejectsInsufficientOrInvalidData() {
         assertNull(relativeStrengthIndex(List(10) { it.toDouble() }))
         assertNull(relativeStrengthIndex(listOf(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0)))
