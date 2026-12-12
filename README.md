@@ -78,7 +78,7 @@ The provider and timestamp are required. A timestamp more than two minutes from 
 
 ## Verification
 
-GitHub Actions runs `testDebugUnitTest` and `assembleDebug`, then publishes the debug APK as a workflow artifact. Automated tests currently cover the indicator calculations and historical backtest engine. The floating overlay, MediaProjection lifecycle, voice features, backend integrations and device-specific behavior still require physical-device testing.
+GitHub Actions runs `testDebugUnitTest` and `assembleDebug`, then publishes the debug APK as a workflow artifact. Automated tests cover indicator calculations (including rising, falling, flat and invalid-data cases), hypothetical risk calculations (long/short orientation, invalid values and overflow), and historical backtest statistics and fee handling. The floating overlay, MediaProjection lifecycle, voice features, backend integrations and device-specific behavior still require physical-device testing.
 
 ## Development status
 
