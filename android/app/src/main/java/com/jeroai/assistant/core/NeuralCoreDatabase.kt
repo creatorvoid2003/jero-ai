@@ -87,6 +87,10 @@ internal class NeuralCoreDatabase(context: Context) :
     }
 
     @Synchronized
+    fun deleteNode(id: String): Boolean =
+        writableDatabase.delete("knowledge_nodes", "id = ?", arrayOf(id)) > 0
+
+    @Synchronized
     fun count(): Long = readableDatabase.rawQuery(
         "SELECT COUNT(*) FROM knowledge_nodes", null
     ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
