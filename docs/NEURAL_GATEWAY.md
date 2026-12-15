@@ -43,3 +43,30 @@ The Android adapter and request/response contract are implemented. A deployed
 gateway URL, server-side provider configuration, user authentication, and
 background-thread integration are still required before live model calls are
 enabled. No API key is required in the APK.
+
+
+## Android authentication integration
+
+The Android source now includes `SupabaseAuthClient`. Configure it with the
+JERO Supabase project URL and its public anon/publishable key, then sign in
+with the user's email and password on a background dispatcher. Sessions are
+encrypted with an AES-GCM key held by Android Keystore and refreshed when
+needed.
+
+Construct the gateway adapter with the session token supplier:
+
+```kotlin
+val auth = SupabaseAuthClient(
+    context,
+    SupabaseAuthConfig(projectUrl = JERO_SUPABASE_URL, anonKey = JERO_SUPABASE_PUBLIC_KEY)
+)
+val provider = NeuralGatewayProvider(
+    NeuralGatewayConfig(baseUrl = JERO_GATEWAY_URL),
+    accessTokenProvider = auth::getValidAccessToken
+)
+```
+
+All network calls must run off the main thread. The Android sign-in UI and the
+project-specific public configuration still need to be connected before live
+requests can be made. A public anon/publishable key is not a service-role key;
+never ship the latter in the APK.
