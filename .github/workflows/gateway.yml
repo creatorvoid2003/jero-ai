@@ -1,0 +1,31 @@
+name: JERO Gateway Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gateway/**"
+      - ".github/workflows/gateway.yml"
+  pull_request:
+    paths:
+      - "gateway/**"
+      - ".github/workflows/gateway.yml"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install gateway tooling
+        run: npm install --no-audit --no-fund
+      - name: Type-check gateway
+        run: npm run check
+      - name: Build Worker bundle
+        run: npm run build
