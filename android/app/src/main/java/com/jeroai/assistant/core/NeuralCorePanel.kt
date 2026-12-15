@@ -119,10 +119,19 @@ fun NeuralCorePanel(context: Context) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(result.node.title, fontWeight = FontWeight.SemiBold)
                     Text(result.node.content, style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "Match score: %.2f".format(result.score),
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    Row {
+                        Text(
+                            "Match score: %.2f".format(result.score),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        androidx.compose.material3.TextButton(onClick = {
+                            core.forget(result.node.id)
+                            storedCount = core.status().storedNodeCount
+                            results = results.filterNot { it.node.id == result.node.id }
+                            message = "Knowledge node deleted."
+                        }) { Text("Delete") }
+                    }
                 }
             }
         }
