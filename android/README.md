@@ -13,15 +13,23 @@ Native Android application for the JERO AI personal assistant.
 7. Online AI connection
 8. Device dashboard
 
-## Current implementation
+## Neural Core foundation
 
-Version 0.3.0 is an early Android foundation built with Kotlin and Jetpack Compose.
+The first central-intelligence foundation is implemented in `app/src/main/java/com/jeroai/assistant/core/`.
 
-- The home screen shows the eight approved feature areas.
-- Local memory lets the user save and delete notes in private app storage. Notes do not require internet access.
-- The floating assistant can request Android's display-over-other-apps permission, launch a foreground service, show a movable bubble, expand to a small panel, and stop from its close control.
-- The floating panel is a shell only. It does not yet run AI chat or connect to the local memory screen.
-- Offline model inference, voice, document import, online providers and device monitoring are not implemented yet.
+- `NeuralCoreModels.kt`: knowledge-node models, node types, provider contracts and the 10^21 initial logical capacity target.
+- `NeuralCoreDatabase.kt`: app-private SQLite persistence for knowledge nodes, optional embedding blobs and feedback records.
+- `NeuralCoreEngine.kt`: node creation, updates, retrieval, cosine similarity when embeddings exist, lexical fallback, feedback capture and model-provider interfaces.
+- `NeuralCorePanel.kt`: on-device interface for adding and searching knowledge.
+- `MainActivity.kt`: hosts the Neural Core panel alongside the existing Android foundation.
+
+The 10^21 figure is a logical architecture target, not a claim that those records are physically stored. The Android phone stores only the knowledge actually added to it. Larger deployments will require external distributed storage and indexing.
+
+## Important implementation boundary
+
+The current build is a knowledge and retrieval foundation, not a trained general-purpose AI model. No embedding model or reasoning model is bundled yet. Until providers are connected, recall uses transparent lexical matching; cosine-similarity search activates only for records with compatible embeddings. The interfaces are designed to connect providers without putting API secrets in the APK.
+
+Feedback is recorded for later evaluation; it does not automatically retrain model weights. The system must not describe itself as self-learning until a measured training or model-update pipeline exists.
 
 ## Build
 
@@ -33,15 +41,17 @@ gradle assembleDebug
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions builds the debug APK and publishes it as the `jero-ai-debug-apk` workflow artifact. The workflow retries the build to handle temporary Maven dependency rate limits.
+GitHub Actions builds the debug APK and publishes it as the `jero-ai-debug-apk` workflow artifact.
 
 ## Architecture and next steps
 
 - UI: Jetpack Compose
-- Local persistence: currently SharedPreferences for a small first-stage note store; migrate to Room when structured searchable memory is added
+- Local persistence: SQLite, with a migration path for richer structured storage
+- Retrieval: lexical fallback on-device; pluggable embeddings and vector index
+- Reasoning: pluggable language-model interface; no model is active until configured
 - Document import: Android Storage Access Framework
 - Overlay: user-granted `SYSTEM_ALERT_WINDOW` permission and a user-visible foreground service
-- Offline inference: evaluate a small quantized model and supported Android runtime only after checking physical RAM, free storage, heat and response speed on the target phone
+- Offline inference: evaluate a small quantized model only after checking physical RAM, free storage, heat and response speed on the target phone
 - Voice: Android speech APIs, with offline availability depending on installed language services
 - Online AI: optional provider adapter; credentials must not be embedded in the APK
 
