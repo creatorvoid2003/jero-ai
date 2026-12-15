@@ -1,0 +1,15 @@
+name = "jero-neural-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-12-15"
+
+[vars]
+AI_CHAT_MODEL = "default-chat"
+AI_EMBEDDING_MODEL = "default-embedding"
+DAILY_REQUEST_LIMIT = "50"
+
+# Configure these non-secret values with:
+# npx wrangler secret / vars commands, or the Cloudflare dashboard.
+# SUPABASE_URL
+# SUPABASE_ANON_KEY
+# AI_PROVIDER_BASE_URL
+# Secrets (never commit): SUPABASE_SERVICE_ROLE_KEY, AI_PROVIDER_API_KEY
