@@ -1,0 +1,141 @@
+package com.jeroai.assistant.core
+
+import android.content.Context
+import java.util.UUID
+import kotlin.math.sqrt
+
+/**
+ * Local-first knowledge and retrieval engine.
+ *
+ * It stores real records on-device. Embeddings and language-model reasoning are
+ * supplied through adapters; the core never pretends that a model is present
+ * when no provider has been connected.
+ */
+class NeuralCoreEngine(
+    context: Context,
+    private val embeddingProvider: EmbeddingProvider? = null,
+    private val reasoningProvider: ReasoningProvider? = null
+) : AutoCloseable {
+
+    private val database = NeuralCoreDatabase(context)
+
+    fun remember(
+        title: String,
+        content: String,
+        kind: KnowledgeKind = KnowledgeKind.FACT,
+        tags: List<String> = emptyList(),
+        source: String = "user",
+        confidence: Float = 1.0f
+    ): KnowledgeNode {
+        require(title.isNotBlank()) { "A knowledge node needs a title." }
+        require(content.isNotBlank()) { "A knowledge node needs content." }
+        val cleanContent = content.trim()
+        val vector = embeddingProvider?.let { provider ->
+            runCatching { provider.embed("$title\n$cleanContent") }.getOrNull()
+                ?.takeIf { it.isNotEmpty() && it.all(Float::isFinite) }
+        }
+        val now = System.currentTimeMillis()
+        val node = KnowledgeNode(
+            id = UUID.randomUUID().toString(),
+            title = title.trim(),
+            content = cleanContent,
+            kind = kind,
+            tags = tags.map(String::trim).filter(String::isNotEmpty).distinct(),
+            source = source,
+            confidence = confidence.coerceIn(0f, 1f),
+            createdAt = now,
+            updatedAt = now,
+            embedding = vector
+        )
+        database.save(node)
+        return node
+    }
+
+    fun update(node: KnowledgeNode) {
+        database.save(node.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    fun get(id: String): KnowledgeNode? = database.get(id)
+
+    /**
+     * Uses cosine similarity when both stored and query embeddings are available.
+     * Otherwise falls back to transparent lexical matching, not fabricated vectors.
+     */
+    fun recall(query: String, limit: Int = 8): List<RetrievedNode> {
+        if (query.isBlank()) return emptyList()
+        val queryVector = embeddingProvider?.let {
+            runCatching { it.embed(query) }.getOrNull()
+        }
+        val terms = query.lowercase()
+            .split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length > 1 }
+            .toSet()
+
+        return database.all().mapNotNull { node ->
+            val vector = node.embedding
+            val score = if (queryVector != null && vector != null) {
+                cosine(queryVector, vector)
+            } else {
+                lexicalScore(node, terms)
+            }
+            if (score > 0f) RetrievedNode(node, score) else null
+        }.sortedByDescending { it.score }
+            .take(limit.coerceIn(1, 50))
+    }
+
+    fun answer(prompt: String): String? {
+        if (prompt.isBlank()) return null
+        val context = recall(prompt, 8)
+        return reasoningProvider?.generate(prompt, context)
+    }
+
+    fun recordFeedback(nodeId: String?, rating: Int, note: String = "") {
+        database.saveFeedback(
+            CoreFeedback(
+                id = UUID.randomUUID().toString(),
+                nodeId = nodeId,
+                rating = rating.coerceIn(-1, 1),
+                note = note.trim()
+            )
+        )
+    }
+
+    fun status(): CoreStatus = CoreStatus(
+        storedNodeCount = database.count(),
+        vectorNodeCount = database.vectorCount(),
+        logicalTarget = NeuralCoreCapacity.initialLogicalTarget.toString(),
+        growthPolicy = NeuralCoreCapacity.growthPolicy,
+        embeddingProviderAvailable = embeddingProvider != null,
+        reasoningProviderAvailable = reasoningProvider != null
+    )
+
+    override fun close() = database.close()
+
+    private fun lexicalScore(node: KnowledgeNode, terms: Set<String>): Float {
+        if (terms.isEmpty()) return 0f
+        val title = node.title.lowercase()
+        val content = node.content.lowercase()
+        val tags = node.tags.joinToString(" ").lowercase()
+        var score = 0f
+        terms.forEach { term ->
+            if (title.contains(term)) score += 3f
+            if (tags.contains(term)) score += 2f
+            if (content.contains(term)) score += 1f
+        }
+        return score / (terms.size * 3f)
+    }
+
+    private fun cosine(a: FloatArray, b: FloatArray): Float {
+        if (a.isEmpty() || a.size != b.size) return 0f
+        var dot = 0.0
+        var normA = 0.0
+        var normB = 0.0
+        for (i in a.indices) {
+            dot += a[i].toDouble() * b[i].toDouble()
+            normA += a[i].toDouble() * a[i].toDouble()
+            normB += b[i].toDouble() * b[i].toDouble()
+        }
+        if (normA == 0.0 || normB == 0.0) return 0f
+        return (dot / (sqrt(normA) * sqrt(normB))).toFloat().coerceIn(-1f, 1f)
+    }
+}
