@@ -15,7 +15,8 @@ import java.net.URL
  * background executor, never directly from Android's main thread.
  */
 class NeuralGatewayProvider(
-    private val config: NeuralGatewayConfig
+    private val config: NeuralGatewayConfig,
+    private val accessTokenProvider: () -> String?
 ) : EmbeddingProvider, ReasoningProvider {
 
     private val settings = config.validated()
@@ -72,6 +73,9 @@ class NeuralGatewayProvider(
             connection.connectTimeout = settings.connectTimeoutMillis
             connection.readTimeout = settings.readTimeoutMillis
             connection.doOutput = true
+            val accessToken = accessTokenProvider()?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Sign in to JERO before using online AI.")
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Accept", "application/json")
             connection.outputStream.use { output ->
