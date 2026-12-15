@@ -1,0 +1,150 @@
+package com.jeroai.assistant.core
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+internal class NeuralCoreDatabase(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE knowledge_nodes (
+                id TEXT PRIMARY KEY NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                tags TEXT NOT NULL,
+                source TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                embedding BLOB
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_nodes_kind ON knowledge_nodes(kind)")
+        db.execSQL("CREATE INDEX idx_nodes_updated ON knowledge_nodes(updated_at DESC)")
+        db.execSQL(
+            """CREATE TABLE core_feedback (
+                id TEXT PRIMARY KEY NOT NULL,
+                node_id TEXT,
+                rating INTEGER NOT NULL,
+                note TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_feedback_node ON core_feedback(node_id)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Future schema migrations must preserve user knowledge.
+    }
+
+    @Synchronized
+    fun save(node: KnowledgeNode) {
+        val values = ContentValues().apply {
+            put("id", node.id)
+            put("title", node.title)
+            put("content", node.content)
+            put("kind", node.kind.name)
+            put("tags", JSONArray(node.tags).toString())
+            put("source", node.source)
+            put("confidence", node.confidence.coerceIn(0f, 1f))
+            put("created_at", node.createdAt)
+            put("updated_at", node.updatedAt)
+            if (node.embedding == null) putNull("embedding")
+            else put("embedding", encodeVector(node.embedding))
+        }
+        writableDatabase.insertWithOnConflict(
+            "knowledge_nodes", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    @Synchronized
+    fun get(id: String): KnowledgeNode? {
+        readableDatabase.query(
+            "knowledge_nodes", null, "id = ?", arrayOf(id),
+            null, null, null, "1"
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.toNode() else null
+        }
+    }
+
+    @Synchronized
+    fun all(limit: Int = 5000): List<KnowledgeNode> {
+        val result = ArrayList<KnowledgeNode>()
+        readableDatabase.query(
+            "knowledge_nodes", null, null, null,
+            null, null, "updated_at DESC", limit.coerceIn(1, 10000).toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) result.add(cursor.toNode())
+        }
+        return result
+    }
+
+    @Synchronized
+    fun count(): Long = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM knowledge_nodes", null
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+
+    @Synchronized
+    fun vectorCount(): Long = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM knowledge_nodes WHERE embedding IS NOT NULL", null
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+
+    @Synchronized
+    fun saveFeedback(feedback: CoreFeedback) {
+        val values = ContentValues().apply {
+            put("id", feedback.id)
+            if (feedback.nodeId == null) putNull("node_id") else put("node_id", feedback.nodeId)
+            put("rating", feedback.rating.coerceIn(-1, 1))
+            put("note", feedback.note)
+            put("created_at", feedback.createdAt)
+        }
+        writableDatabase.insertWithOnConflict(
+            "core_feedback", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    private fun android.database.Cursor.toNode(): KnowledgeNode {
+        val tagsJson = JSONArray(getString(getColumnIndexOrThrow("tags")))
+        val tags = (0 until tagsJson.length()).map { tagsJson.optString(it) }
+        val embeddingIndex = getColumnIndexOrThrow("embedding")
+        val vector = if (isNull(embeddingIndex)) null else decodeVector(getBlob(embeddingIndex))
+        return KnowledgeNode(
+            id = getString(getColumnIndexOrThrow("id")),
+            title = getString(getColumnIndexOrThrow("title")),
+            content = getString(getColumnIndexOrThrow("content")),
+            kind = runCatching {
+                KnowledgeKind.valueOf(getString(getColumnIndexOrThrow("kind")))
+            }.getOrDefault(KnowledgeKind.FACT),
+            tags = tags,
+            source = getString(getColumnIndexOrThrow("source")),
+            confidence = getFloat(getColumnIndexOrThrow("confidence")),
+            createdAt = getLong(getColumnIndexOrThrow("created_at")),
+            updatedAt = getLong(getColumnIndexOrThrow("updated_at")),
+            embedding = vector
+        )
+    }
+
+    private fun encodeVector(vector: FloatArray): ByteArray {
+        val buffer = ByteBuffer.allocate(vector.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        vector.forEach { buffer.putFloat(if (it.isFinite()) it else 0f) }
+        return buffer.array()
+    }
+
+    private fun decodeVector(bytes: ByteArray): FloatArray? {
+        if (bytes.isEmpty() || bytes.size % 4 != 0) return null
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        return FloatArray(bytes.size / 4) { buffer.float }
+    }
+
+    companion object {
+        private const val DATABASE_NAME = "jero_neural_core.db"
+        private const val DATABASE_VERSION = 1
+    }
+}
