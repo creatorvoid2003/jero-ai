@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import com.jeroai.assistant.core.NeuralCorePanel
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +121,11 @@ private fun JeroHome(context: Context) {
                 Text("LOCAL MEMORY", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
             }
             item { LocalMemoryPanel(context) }
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text("CENTRAL INTELLIGENCE", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
+            }
+            item { NeuralCorePanel(context) }
             item {
                 Spacer(Modifier.height(8.dp))
                 Text("YOUR FEATURES", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
