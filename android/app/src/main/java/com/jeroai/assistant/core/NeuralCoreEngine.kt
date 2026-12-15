@@ -57,6 +57,8 @@ class NeuralCoreEngine(
 
     fun get(id: String): KnowledgeNode? = database.get(id)
 
+    fun forget(id: String): Boolean = database.deleteNode(id)
+
     /**
      * Uses cosine similarity when both stored and query embeddings are available.
      * Otherwise falls back to transparent lexical matching, not fabricated vectors.
