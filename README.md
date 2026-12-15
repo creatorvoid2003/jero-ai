@@ -6,10 +6,12 @@ JERO AI is a native Android personal assistant built with Kotlin and Jetpack Com
 
 All application source code and build configuration live in `android/`.
 
+- **Neural Core:** central local-first knowledge engine with persistent SQLite storage, knowledge-node metadata, retrieval, feedback records and provider interfaces.
+- **Expandable knowledge architecture:** initial logical design target of 10^21 nodes, with no fixed architectural ceiling. This is not pre-created or provisioned storage.
 - **Floating assistant:** user-enabled overlay bubble and compact panel.
-- **Local memory:** private on-device notes with save, view and delete controls.
-- **Offline AI chat:** planned; no on-device language model is integrated yet.
-- **Voice interaction, document intelligence, knowledge base, online AI and device dashboard:** planned.
+- **Local memory:** private on-device knowledge storage with save and recall controls.
+- **AI reasoning and embeddings:** adapter interfaces are ready; a real language model and embedding provider still need to be connected.
+- **Offline inference, voice, document intelligence, online AI and device dashboard:** subsequent integration stages.
 
 ## Build
 
@@ -17,28 +19,29 @@ The project uses Gradle, Android Gradle Plugin, Kotlin and Java 17. Open the `an
 
 ## Current status
 
-The Android foundation and initial floating overlay implementation are in progress. The APK build must pass and the app must be tested on a physical device before the overlay is considered verified.
+The Neural Core foundation now has a persistent SQLite knowledge-node store, optional embedding storage, cosine-similarity retrieval when an embedding provider is connected, lexical fallback retrieval, feedback recording, and explicit model-provider interfaces. The app includes a panel to add and search stored knowledge.
 
-The floating panel is currently a UI shell; it does not yet run an AI model or connect to local memory. The saved notes feature is local storage, not AI-powered persistent memory.
+The core is not yet a trained foundation model and does not autonomously learn model weights. A language-model provider and embedding model must be connected before semantic vector search or generated reasoning is active. The Android build must pass and the app must be tested on a physical device before release.
 
 ## Device constraints
 
-The first target device has limited physical RAM, so offline model selection will prioritize small quantized models and CPU-friendly inference. Virtual RAM is not treated as a substitute for physical RAM.
+The first target device has limited physical RAM, so offline model selection will prioritize small quantized models and CPU-friendly inference. Virtual RAM is not treated as a substitute for physical RAM. Large-scale vector infrastructure must be hosted separately rather than placed on the phone.
 
 ## Privacy and security
 
-- Local notes are stored in app-private storage.
+- Local knowledge is stored in app-private SQLite storage.
 - Overlay permission is requested from the user and is optional.
 - Online AI integration will be opt-in.
 - Provider secrets must never be embedded in the APK.
+- Knowledge review and deletion controls are required as the memory interface matures.
 
 ## Roadmap
 
-1. Complete and verify the Android foundation.
-2. Finish and test the floating assistant overlay.
-3. Add a lightweight offline inference engine after device-capability checks.
-4. Connect local memory and a searchable knowledge base.
-5. Add on-demand voice and document features.
+1. Build and verify the Neural Core foundation.
+2. Connect a real embedding provider and scalable vector index.
+3. Connect a language model for reasoning and planning.
+4. Integrate the core with the floating assistant and memory interface.
+5. Add document ingestion, voice and feedback evaluation.
 6. Add optional online AI providers securely.
-7. Add a device and resource dashboard.
+7. Add device and resource monitoring.
 8. Test, document and release the APK.
