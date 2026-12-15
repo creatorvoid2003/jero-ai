@@ -146,7 +146,11 @@ export default {
 
     let body: any;
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return json({ error: "Request too large." }, 413, cors);
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return json({ error: "Invalid JSON request." }, 400, cors);
     }
