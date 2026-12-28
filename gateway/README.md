@@ -55,3 +55,32 @@ The source is ready to deploy, but no live gateway exists until a Cloudflare
 Worker and Supabase project are configured. Do not put service-role keys or
 provider keys in the Android app, GitHub, or this repository. Do not enable
 model calls until the app's sign-in flow supplies a real Supabase access token.
+
+## GitHub Actions deployment (manual)
+
+A guarded manual deployment workflow is available at
+`.github/workflows/gateway-deploy.yml`. It runs the type-check and Worker
+build before configuring Worker secrets and deploying. It does not run on
+ordinary pushes.
+
+To use it, a repository administrator must add these Actions secrets under
+**Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN` — token restricted to the target account and Worker
+  deployment permissions.
+- `CLOUDFLARE_ACCOUNT_ID` — target Cloudflare account identifier.
+- `JERO_SUPABASE_URL` — the JERO Supabase project URL.
+- `JERO_SUPABASE_ANON_KEY` — the project's public anon/publishable key.
+- `JERO_SUPABASE_SERVICE_ROLE_KEY` — server-only service-role key.
+- `JERO_AI_PROVIDER_BASE_URL` — HTTPS base URL ending in `/v1`.
+- `JERO_AI_PROVIDER_API_KEY` — server-only upstream provider credential.
+
+Then open **Actions → Deploy JERO Neural Gateway → Run workflow**. Never put
+these values in source files, APKs, issues, or chat messages. The service-role
+and provider keys are especially sensitive. Any provider account or billing
+setup should be handled with an authorized adult; do not create a paid account
+or enter payment details to complete this project.
+
+The workflow stores the supplied values as Cloudflare Worker secrets and
+deploys only after the source passes its checks. A successful workflow is
+required before the Android app can use a live gateway.
