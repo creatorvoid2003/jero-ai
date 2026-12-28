@@ -2,8 +2,8 @@ package com.jeroai.assistant.core
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -83,9 +83,7 @@ class NeuralGatewayProvider(
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.use { input ->
-                BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { it.readText() }
-            }.orEmpty()
+            val responseText = stream?.use { readLimitedText(it) }.orEmpty()
             if (status !in 200..299) {
                 val safeMessage = runCatching {
                     JSONObject(responseText).optString("error", "Gateway request failed.")
@@ -96,5 +94,29 @@ class NeuralGatewayProvider(
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * Bound response memory even if a misconfigured or compromised gateway
+     * sends more data than the server-side contract allows.
+     */
+    private fun readLimitedText(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > MAX_GATEWAY_RESPONSE_BYTES) {
+                throw IllegalStateException("JERO gateway response exceeded the size limit.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
+    private companion object {
+        const val MAX_GATEWAY_RESPONSE_BYTES = 4 * 1024 * 1024
     }
 }
