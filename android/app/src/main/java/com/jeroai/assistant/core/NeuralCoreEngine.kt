@@ -52,7 +52,23 @@ class NeuralCoreEngine(
     }
 
     fun update(node: KnowledgeNode) {
-        database.save(node.copy(updatedAt = System.currentTimeMillis()))
+        require(node.id.isNotBlank()) { "A knowledge node needs an id." }
+        require(node.title.isNotBlank()) { "A knowledge node needs a title." }
+        require(node.content.isNotBlank()) { "A knowledge node needs content." }
+        val safeEmbedding = node.embedding?.takeIf { vector ->
+            vector.isNotEmpty() && vector.all(Float::isFinite)
+        }
+        database.save(
+            node.copy(
+                title = node.title.trim(),
+                content = node.content.trim(),
+                tags = node.tags.map(String::trim).filter(String::isNotEmpty).distinct(),
+                source = node.source.trim().ifBlank { "user" },
+                confidence = node.confidence.coerceIn(0f, 1f),
+                updatedAt = System.currentTimeMillis(),
+                embedding = safeEmbedding
+            )
+        )
     }
 
     fun get(id: String): KnowledgeNode? = database.get(id)
