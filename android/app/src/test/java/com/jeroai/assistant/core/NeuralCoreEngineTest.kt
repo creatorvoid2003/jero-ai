@@ -72,4 +72,57 @@ class NeuralCoreEngineTest {
         engine.recordFeedback(saved.id, rating = 9, note = " useful ")
         assertEquals(1, engine.status().storedNodeCount.toInt())
     }
+    @Test
+    fun semanticRecallUsesFiniteEmbeddingsAndRanksClosestNode() {
+        val provider = object : EmbeddingProvider {
+            override fun embed(text: String): FloatArray? = when {
+                text == "query" -> floatArrayOf(1f, 0f)
+                text.startsWith("Alpha") -> floatArrayOf(1f, 0f)
+                text.startsWith("Beta") -> floatArrayOf(0f, 1f)
+                else -> null
+            }
+        }
+        val semanticEngine = NeuralCoreEngine(
+            RuntimeEnvironment.getApplication(),
+            embeddingProvider = provider
+        )
+        try {
+            val alpha = semanticEngine.remember("Alpha", "first item")
+            semanticEngine.remember("Beta", "second item")
+
+            val results = semanticEngine.recall("query")
+            assertEquals(alpha.id, results.first().node.id)
+            assertEquals(1f, results.first().score, 0.0001f)
+            assertEquals(2L, semanticEngine.status().vectorNodeCount)
+        } finally {
+            semanticEngine.close()
+        }
+    }
+
+    @Test
+    fun answerPassesRetrievedMemoryToReasoningProvider() {
+        var receivedContext: List<RetrievedNode> = emptyList()
+        val reasoning = object : ReasoningProvider {
+            override fun generate(prompt: String, retrievedContext: List<RetrievedNode>): String {
+                receivedContext = retrievedContext
+                return "Answer based on saved knowledge."
+            }
+        }
+        val reasoningEngine = NeuralCoreEngine(
+            RuntimeEnvironment.getApplication(),
+            reasoningProvider = reasoning
+        )
+        try {
+            reasoningEngine.remember("Gateway", "A gateway validates access tokens.")
+            assertEquals(
+                "Answer based on saved knowledge.",
+                reasoningEngine.answer("How does gateway validate tokens?")
+            )
+            assertEquals(1, receivedContext.size)
+            assertEquals("Gateway", receivedContext.single().node.title)
+        } finally {
+            reasoningEngine.close()
+        }
+    }
+
 }
