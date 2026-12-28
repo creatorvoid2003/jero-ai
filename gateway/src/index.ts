@@ -66,7 +66,7 @@ export function validateEnvironment(env: Env): boolean {
 
   if (!isHttpsUrl(env.SUPABASE_URL) || !isHttpsUrl(env.AI_PROVIDER_BASE_URL)) return false;
   const providerUrl = new URL(env.AI_PROVIDER_BASE_URL);
-  if (!providerUrl.pathname.replace(/\\/$/, "").endsWith("/v1") ||
+  if (!providerUrl.pathname.replace(/\/$/, "").endsWith("/v1") ||
       providerUrl.search || providerUrl.hash) return false;
 
   return [env.SUPABASE_ANON_KEY, env.SUPABASE_SERVICE_ROLE_KEY,
