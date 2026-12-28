@@ -66,6 +66,29 @@ test("returns 401 when Supabase rejects the user token", async (t) => {
   assert.equal(response.status, 401);
 });
 
+test("rejects malformed, missing-id, and oversized Supabase user responses", async (t) => {
+  installFetch(t, async () => new Response("{broken", {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  }));
+  const malformed = await worker.fetch(chatRequest(), env);
+  assert.equal(malformed.status, 401);
+
+  installFetch(t, async () => new Response(JSON.stringify({ email: "no-id@example.test" }), {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  }));
+  const missingId = await worker.fetch(chatRequest(), env);
+  assert.equal(missingId.status, 401);
+
+  installFetch(t, async () => new Response("x".repeat(64 * 1024 + 1), {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  }));
+  const oversized = await worker.fetch(chatRequest(), env);
+  assert.equal(oversized.status, 401);
+});
+
 test("returns 503 when the Supabase authentication service fails", async (t) => {
   installFetch(t, async () => {
     throw new Error("network detail must not escape");
