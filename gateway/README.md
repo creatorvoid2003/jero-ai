@@ -84,3 +84,21 @@ or enter payment details to complete this project.
 The workflow stores the supplied values as Cloudflare Worker secrets and
 deploys only after the source passes its checks. A successful workflow is
 required before the Android app can use a live gateway.
+
+## Automated checks
+
+The gateway CI workflow runs the TypeScript check, the built-in Node.js test
+suite, and a Wrangler dry-run build. Run the same checks locally from this
+directory with:
+
+```sh
+npm install
+npm run check
+npm test
+npm run build
+```
+
+The tests cover configured model selection, chat role and message-count
+validation, token bounds, embedding input validation, and the upstream
+response-size guard. They use Node.js 22's built-in test runner and require no
+separate test framework.
