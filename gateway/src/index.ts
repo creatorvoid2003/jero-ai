@@ -65,7 +65,8 @@ async function consumeQuota(userId: string, env: Env): Promise<boolean> {
       body: JSON.stringify({
         p_user_id: userId,
         p_daily_limit: Math.max(1, Math.min(500, Number(env.DAILY_REQUEST_LIMIT || 50)))
-      })
+      }),
+      signal: AbortSignal.timeout(10_000)
     }
   );
   if (!response.ok) throw new Error("Quota service unavailable");
