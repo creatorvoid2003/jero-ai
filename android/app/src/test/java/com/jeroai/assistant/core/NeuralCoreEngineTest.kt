@@ -53,6 +53,35 @@ class NeuralCoreEngineTest {
     }
 
     @Test
+    fun updateRejectsBlankFieldsAndNormalizesNodeData() {
+        val saved = engine.remember("Original", "Original content")
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.update(saved.copy(title = " "))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.update(saved.copy(content = " "))
+        }
+
+        engine.update(
+            saved.copy(
+                title = "  Updated title  ",
+                content = "  Updated content  ",
+                tags = listOf(" one ", "", "one"),
+                source = "  ",
+                confidence = 3f,
+                embedding = floatArrayOf(Float.NaN)
+            )
+        )
+        val updated = engine.get(saved.id)!!
+        assertEquals("Updated title", updated.title)
+        assertEquals("Updated content", updated.content)
+        assertEquals(listOf("one"), updated.tags)
+        assertEquals("user", updated.source)
+        assertEquals(1f, updated.confidence)
+        assertNull(updated.embedding)
+    }
+
+    @Test
     fun blankInputIsRejectedAndEmptyRecallIsSafe() {
         assertThrows(IllegalArgumentException::class.java) {
             engine.remember(" ", "content")
