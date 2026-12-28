@@ -1,0 +1,67 @@
+name: Deploy JERO Neural Gateway
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jero-neural-gateway-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gateway
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_URL: ${{ secrets.JERO_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.JERO_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.JERO_SUPABASE_SERVICE_ROLE_KEY }}
+      AI_PROVIDER_BASE_URL: ${{ secrets.JERO_AI_PROVIDER_BASE_URL }}
+      AI_PROVIDER_API_KEY: ${{ secrets.JERO_AI_PROVIDER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY AI_PROVIDER_BASE_URL AI_PROVIDER_API_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required GitHub Actions secret is missing: $name"
+              exit 1
+            fi
+          done
+          if [[ "$SUPABASE_URL" != https://* ]]; then
+            echo "::error::JERO_SUPABASE_URL must use HTTPS."
+            exit 1
+          fi
+          if [[ "$AI_PROVIDER_BASE_URL" != https://* ]]; then
+            echo "::error::JERO_AI_PROVIDER_BASE_URL must use HTTPS."
+            exit 1
+          fi
+      - name: Install and verify gateway
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run build
+      - name: Configure Cloudflare Worker secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$SUPABASE_URL" | npx wrangler secret put SUPABASE_URL
+          printf '%s' "$SUPABASE_ANON_KEY" | npx wrangler secret put SUPABASE_ANON_KEY
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+          printf '%s' "$AI_PROVIDER_BASE_URL" | npx wrangler secret put AI_PROVIDER_BASE_URL
+          printf '%s' "$AI_PROVIDER_API_KEY" | npx wrangler secret put AI_PROVIDER_API_KEY
+      - name: Deploy Worker
+        run: npx wrangler deploy
