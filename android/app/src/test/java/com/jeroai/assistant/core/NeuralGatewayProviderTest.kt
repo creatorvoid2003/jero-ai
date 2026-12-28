@@ -3,7 +3,10 @@ package com.jeroai.assistant.core
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class NeuralGatewayProviderTest {
     @Test
     fun chatAndEmbeddingRequestsFailClosedWithoutSessionToken() {
