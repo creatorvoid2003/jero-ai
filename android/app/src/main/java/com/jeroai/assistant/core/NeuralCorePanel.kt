@@ -87,7 +87,7 @@ fun NeuralCorePanel(context: Context) {
                     )
                     authClient = auth
                     gatewayProvider = provider
-                    authMessage = "JERO account session restored. Online AI is connected."
+                    authMessage = "JERO account session restored. Gateway settings loaded; live AI availability has not yet been verified."
                 }
             }.onFailure {
                 authMessage = "Saved connection settings need attention: ${it.message ?: "connection unavailable"}"
@@ -195,7 +195,7 @@ fun NeuralCorePanel(context: Context) {
                             authClient = auth
                             gatewayProvider = provider
                             password = ""
-                            authMessage = "Signed in. JERO online reasoning and embeddings are ready."
+                            authMessage = "Signed in successfully. The AI gateway must be deployed and configured before online reasoning and embeddings can work."
                         }.onFailure {
                             authMessage = it.message ?: "Could not connect. Check the settings and try again."
                         }
