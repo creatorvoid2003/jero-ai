@@ -9,7 +9,7 @@ data class NeuralGatewayConfig(
     val chatModel: String = "default",
     val embeddingModel: String = "default",
     val connectTimeoutMillis: Int = 10_000,
-    val readTimeoutMillis: Int = 30_000
+    val readTimeoutMillis: Int = 60_000
 ) {
     fun validated(): NeuralGatewayConfig {
         val normalized = baseUrl.trim().trimEnd('/')
