@@ -53,6 +53,27 @@ async function authenticate(request: Request, env: Env): Promise<string | null> 
   return user.id || null;
 }
 
+export function validateEnvironment(env: Env): boolean {
+  const isHttpsUrl = (value: unknown): value is string => {
+    if (typeof value !== "string" || !value.trim()) return false;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  };
+
+  if (!isHttpsUrl(env.SUPABASE_URL) || !isHttpsUrl(env.AI_PROVIDER_BASE_URL)) return false;
+  const providerUrl = new URL(env.AI_PROVIDER_BASE_URL);
+  if (!providerUrl.pathname.replace(/\\/$/, "").endsWith("/v1") ||
+      providerUrl.search || providerUrl.hash) return false;
+
+  return [env.SUPABASE_ANON_KEY, env.SUPABASE_SERVICE_ROLE_KEY,
+    env.AI_PROVIDER_API_KEY, env.AI_CHAT_MODEL, env.AI_EMBEDDING_MODEL]
+    .every(value => typeof value === "string" && value.trim().length > 0);
+}
+
 function dailyRequestLimit(value?: string): number {
   const parsed = Number(value ?? 50);
   if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return 50;
@@ -218,6 +239,10 @@ export default {
     const isChat = url.pathname.endsWith("/v1/chat/completions");
     const isEmbedding = url.pathname.endsWith("/v1/embeddings");
     if (!isChat && !isEmbedding) return json({ error: "Not found." }, 404, cors);
+
+    if (!validateEnvironment(env)) {
+      return json({ error: "JERO gateway configuration is incomplete or invalid." }, 503, cors);
+    }
 
     const origin = request.headers.get("Origin");
     if (origin && env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) {
