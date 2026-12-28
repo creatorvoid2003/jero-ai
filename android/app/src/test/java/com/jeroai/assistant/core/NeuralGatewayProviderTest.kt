@@ -1,6 +1,7 @@
 package com.jeroai.assistant.core
 
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeuralGatewayProviderTest {
@@ -14,12 +15,12 @@ class NeuralGatewayProviderTest {
         val chatError = assertThrows(IllegalStateException::class.java) {
             provider.generate("Hello", emptyList())
         }
-        assert(chatError.message.orEmpty().contains("Sign in"))
+        assertTrue(chatError.message.orEmpty().contains("Sign in"))
 
         val embeddingError = assertThrows(IllegalStateException::class.java) {
             provider.embed("sample text")
         }
-        assert(embeddingError.message.orEmpty().contains("Sign in"))
+        assertTrue(embeddingError.message.orEmpty().contains("Sign in"))
     }
 
     @Test
