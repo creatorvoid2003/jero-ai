@@ -79,10 +79,12 @@ function validateChat(body: any, env: Env): { model: string; messages: Array<{ro
         typeof message.content !== "string" || message.content.length > MAX_TEXT_CHARS) return null;
     messages.push({ role: message.role, content: message.content });
   }
+  const requestedTokens = body.max_tokens === undefined ? 1024 : Number(body.max_tokens);
+  if (!Number.isFinite(requestedTokens) || !Number.isInteger(requestedTokens) || requestedTokens < 1) return null;
   return {
     model: env.AI_CHAT_MODEL,
     messages,
-    max_tokens: Math.max(64, Math.min(2048, Number(body.max_tokens || 1024)))
+    max_tokens: Math.max(64, Math.min(2048, requestedTokens))
   };
 }
 
