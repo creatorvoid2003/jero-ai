@@ -40,8 +40,8 @@ fun NeuralCorePanel(context: Context) {
     val preferences = remember(context) {
         context.getSharedPreferences("jero_gateway_settings", Context.MODE_PRIVATE)
     }
-    var projectUrl by remember { mutableStateOf(preferences.getString("project_url", "") ?: "") }
-    var publicKey by remember { mutableStateOf(preferences.getString("public_key", "") ?: "") }
+    var projectUrl by remember { mutableStateOf(preferences.getString("project_url", JeroSupabaseDefaults.PROJECT_URL) ?: JeroSupabaseDefaults.PROJECT_URL) }
+    var publicKey by remember { mutableStateOf(preferences.getString("public_key", JeroSupabaseDefaults.PUBLISHABLE_KEY) ?: JeroSupabaseDefaults.PUBLISHABLE_KEY) }
     var gatewayUrl by remember { mutableStateOf(preferences.getString("gateway_url", "") ?: "") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
