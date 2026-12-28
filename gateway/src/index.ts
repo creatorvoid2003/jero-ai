@@ -44,7 +44,8 @@ async function authenticate(request: Request, env: Env): Promise<string | null> 
     headers: {
       apikey: env.SUPABASE_ANON_KEY,
       Authorization: `Bearer ${token}`
-    }
+    },
+    signal: AbortSignal.timeout(10_000)
   });
   if (!response.ok) return null;
   const user = await response.json() as { id?: string };
@@ -171,7 +172,12 @@ export default {
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return json({ error: "Request too large." }, 413, cors);
 
-    const userId = await authenticate(request, env);
+    let userId: string | null;
+    try {
+      userId = await authenticate(request, env);
+    } catch {
+      return json({ error: "JERO authentication is temporarily unavailable." }, 503, cors);
+    }
     if (!userId) return json({ error: "A valid JERO user session is required." }, 401, cors);
 
     let body: any;
