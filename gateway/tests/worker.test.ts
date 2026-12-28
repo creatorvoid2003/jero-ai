@@ -259,3 +259,22 @@ test("unsupported methods and routes are rejected", async (t) => {
   ), env);
   assert.equal(routeResponse.status, 404);
 });
+
+
+test("invalid daily quota configuration safely falls back to the default", async (t) => {
+  let quotaBody: any = null;
+  installFetch(t, async (url, init) => {
+    if (url.endsWith("/auth/v1/user")) return authOk();
+    if (url.endsWith("/rpc/jero_consume_ai_quota")) {
+      quotaBody = JSON.parse(String(init?.body));
+      return quotaOk(false);
+    }
+    assert.fail("provider must not be called when quota is exhausted");
+  });
+  const response = await worker.fetch(
+    chatRequest(),
+    { ...env, DAILY_REQUEST_LIMIT: "not-a-number" }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(quotaBody.p_daily_limit, 50);
+});
