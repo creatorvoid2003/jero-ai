@@ -101,6 +101,7 @@ npm run build
 The tests cover configured model selection, chat role and message-count
 validation, token bounds, embedding input validation, upstream response-size
 guards, Worker authentication, CORS allow/deny behavior, daily quota exhaustion,
-quota-service failures, provider errors, malformed provider responses, and a
-successful end-to-end mocked request through the Worker handler. They use
+quota-service failures, invalid quota configuration fallback, provider errors,
+malformed provider responses, embedding route success/failure, unsupported
+routes and methods, and successful mocked requests through the Worker handler. They use
 Node.js 22's built-in test runner and require no separate test framework.
