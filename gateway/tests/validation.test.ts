@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readLimitedResponse, validateChat, validateEmbedding } from "../src/index.ts";
+import { readLimitedResponse, validateChat, validateEmbedding, validateEnvironment } from "../src/index.ts";
 
 const env = {
   SUPABASE_URL: "https://example.supabase.co",
@@ -11,6 +11,17 @@ const env = {
   AI_CHAT_MODEL: "configured-chat",
   AI_EMBEDDING_MODEL: "configured-embedding"
 };
+
+test("gateway environment accepts complete HTTPS configuration", () => {
+  assert.equal(validateEnvironment(env), true);
+});
+
+test("gateway environment rejects missing secrets and invalid provider endpoints", () => {
+  assert.equal(validateEnvironment({ ...env, AI_PROVIDER_API_KEY: "" }), false);
+  assert.equal(validateEnvironment({ ...env, AI_PROVIDER_BASE_URL: "http://provider.example/v1" }), false);
+  assert.equal(validateEnvironment({ ...env, AI_PROVIDER_BASE_URL: "https://provider.example/openai" }), false);
+  assert.equal(validateEnvironment({ ...env, SUPABASE_URL: "not-a-url" }), false);
+});
 
 test("chat validation uses the configured model and clamps token requests", () => {
   const result = validateChat({
