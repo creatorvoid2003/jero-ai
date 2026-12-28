@@ -129,6 +129,31 @@ class NeuralCoreEngineTest {
     }
 
     @Test
+    fun recallFallsBackToLexicalMatchingWhenEmbeddingDimensionsChange() {
+        val provider = object : EmbeddingProvider {
+            override fun embed(text: String): FloatArray? = if (text == "gateway") {
+                floatArrayOf(1f, 0f, 0f)
+            } else {
+                floatArrayOf(1f, 0f)
+            }
+        }
+        val semanticEngine = NeuralCoreEngine(
+            RuntimeEnvironment.getApplication(),
+            embeddingProvider = provider
+        )
+        try {
+            val saved = semanticEngine.remember(
+                "Gateway",
+                "Gateway validates user access tokens."
+            )
+            val results = semanticEngine.recall("gateway")
+            assertTrue(results.any { it.node.id == saved.id })
+        } finally {
+            semanticEngine.close()
+        }
+    }
+
+    @Test
     fun answerPassesRetrievedMemoryToReasoningProvider() {
         var receivedContext: List<RetrievedNode> = emptyList()
         val reasoning = object : ReasoningProvider {
