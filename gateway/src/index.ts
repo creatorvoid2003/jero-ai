@@ -103,7 +103,7 @@ async function readLimitedBody(request: Request): Promise<string | null> {
 }
 
 
-async function readLimitedResponse(response: Response): Promise<string | null> {
+export async function readLimitedResponse(response: Response): Promise<string | null> {
   if (!response.body) return null;
   const declaredLength = Number(response.headers.get("content-length") || 0);
   if (declaredLength > MAX_UPSTREAM_RESPONSE_BYTES) {
@@ -138,7 +138,7 @@ async function readLimitedResponse(response: Response): Promise<string | null> {
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-function validateChat(body: any, env: Env): { model: string; messages: Array<{role:string;content:string}>; max_tokens: number } | null {
+export function validateChat(body: any, env: Env): { model: string; messages: Array<{role:string;content:string}>; max_tokens: number } | null {
   if (!body || !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > MAX_MESSAGES) return null;
   const messages = [];
   for (const message of body.messages) {
@@ -155,7 +155,7 @@ function validateChat(body: any, env: Env): { model: string; messages: Array<{ro
   };
 }
 
-function validateEmbedding(body: any, env: Env): { model: string; input: string } | null {
+export function validateEmbedding(body: any, env: Env): { model: string; input: string } | null {
   if (!body || typeof body.input !== "string" || !body.input.trim() ||
       body.input.length > MAX_TEXT_CHARS) return null;
   return { model: env.AI_EMBEDDING_MODEL, input: body.input };
