@@ -54,20 +54,29 @@ async function authenticate(request: Request, env: Env): Promise<string | null> 
 }
 
 export function validateEnvironment(env: Env): boolean {
-  const isHttpsUrl = (value: unknown): value is string => {
-    if (typeof value !== "string" || !value.trim()) return false;
+  const parseHttpsUrl = (value: unknown): URL | null => {
+    if (typeof value !== "string" || !value.trim()) return null;
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
+      if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+      return url;
     } catch {
-      return false;
+      return null;
     }
   };
 
-  if (!isHttpsUrl(env.SUPABASE_URL) || !isHttpsUrl(env.AI_PROVIDER_BASE_URL)) return false;
-  const providerUrl = new URL(env.AI_PROVIDER_BASE_URL);
+  const supabaseUrl = parseHttpsUrl(env.SUPABASE_URL);
+  const providerUrl = parseHttpsUrl(env.AI_PROVIDER_BASE_URL);
+  if (!supabaseUrl || !providerUrl) return false;
+  if (supabaseUrl.pathname !== "/" || supabaseUrl.search || supabaseUrl.hash) return false;
   if (!providerUrl.pathname.replace(/\/$/, "").endsWith("/v1") ||
       providerUrl.search || providerUrl.hash) return false;
+
+  if (env.ALLOWED_ORIGIN !== undefined) {
+    const allowedOrigin = parseHttpsUrl(env.ALLOWED_ORIGIN);
+    if (!allowedOrigin || allowedOrigin.origin !== env.ALLOWED_ORIGIN ||
+        allowedOrigin.pathname !== "/" || allowedOrigin.search || allowedOrigin.hash) return false;
+  }
 
   return [env.SUPABASE_ANON_KEY, env.SUPABASE_SERVICE_ROLE_KEY,
     env.AI_PROVIDER_API_KEY, env.AI_CHAT_MODEL, env.AI_EMBEDDING_MODEL]
@@ -128,7 +137,6 @@ async function readLimitedBody(request: Request): Promise<string | null> {
   }
   return new TextDecoder().decode(bytes);
 }
-
 
 export async function readLimitedResponse(response: Response): Promise<string | null> {
   if (!response.body) return null;
@@ -202,7 +210,6 @@ async function proxy(path: string, payload: unknown, env: Env): Promise<Response
   });
 
   if (!upstream.ok) {
-    // Do not leak provider response bodies, credentials, or internal details.
     await upstream.body?.cancel();
     return json({ error: "The configured AI provider could not complete the request." }, 502);
   }
@@ -238,10 +245,10 @@ export default {
     const url = new URL(request.url);
     const isChat = url.pathname.endsWith("/v1/chat/completions");
     const isEmbedding = url.pathname.endsWith("/v1/embeddings");
-    if (!isChat && !isEmbedding) return json({ error: "Not found." }, 404, cors);
+    if (!isChat && !isEmbedding) return json({ error: "Not found." }, 404);
 
     if (!validateEnvironment(env)) {
-      return json({ error: "JERO gateway configuration is incomplete or invalid." }, 503, cors);
+      return json({ error: "JERO gateway configuration is incomplete or invalid." }, 503);
     }
 
     const origin = request.headers.get("Origin");
