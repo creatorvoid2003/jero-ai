@@ -71,6 +71,34 @@ async function consumeQuota(userId: string, env: Env): Promise<boolean> {
   return (await response.json()) === true;
 }
 
+async function readLimitedBody(request: Request): Promise<string | null> {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function validateChat(body: any, env: Env): { model: string; messages: Array<{role:string;content:string}>; max_tokens: number } | null {
   if (!body || !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > MAX_MESSAGES) return null;
   const messages = [];
@@ -148,10 +176,8 @@ export default {
 
     let body: any;
     try {
-      const rawBody = await request.text();
-      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-        return json({ error: "Request too large." }, 413, cors);
-      }
+      const rawBody = await readLimitedBody(request);
+      if (rawBody === null) return json({ error: "Request too large or empty." }, 413, cors);
       body = JSON.parse(rawBody);
     } catch {
       return json({ error: "Invalid JSON request." }, 400, cors);
