@@ -17,7 +17,7 @@ create or replace function public.jero_consume_ai_quota(
 )
 returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $$
 declare
