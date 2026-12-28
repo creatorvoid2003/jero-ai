@@ -18,9 +18,14 @@ data class SupabaseAuthConfig(
     val anonKey: String
 ) {
     fun validated(): SupabaseAuthConfig {
-        require(projectUrl.trim().startsWith("https://")) { "Supabase URL must use HTTPS." }
+        val normalized = projectUrl.trim().trimEnd('/')
+        val parsed = runCatching { URL(normalized) }.getOrNull()
+        require(parsed?.protocol == "https" && !parsed.host.isNullOrBlank() &&
+            parsed.userInfo == null && parsed.query == null && parsed.ref == null) {
+            "Supabase URL must be a valid HTTPS project URL."
+        }
         require(anonKey.isNotBlank()) { "Supabase publishable/anon key is required." }
-        return copy(projectUrl = projectUrl.trim().trimEnd('/'), anonKey = anonKey.trim())
+        return copy(projectUrl = normalized, anonKey = anonKey.trim())
     }
 }
 
@@ -103,6 +108,8 @@ private class SecureSessionStore(context: Context) {
  * Minimal Supabase Auth REST client. Run network methods on Dispatchers.IO.
  * The access-token supplier can be passed to NeuralGatewayProvider.
  */
+private class SupabaseAuthException(val statusCode: Int, message: String) : IllegalStateException(message)
+
 class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
     private val settings = config.validated()
     private val store = SecureSessionStore(context)
@@ -116,19 +123,24 @@ class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
         return parseAndSave(response)
     }
 
+    @Synchronized
     fun getValidAccessToken(): String? {
         val current = store.load() ?: return null
         if (current.expiresAtMillis > System.currentTimeMillis() + 60_000L) {
             return current.accessToken
         }
-        return runCatching {
+        return try {
             val response = request(
                 "/auth/v1/token?grant_type=refresh_token",
                 JSONObject().put("refresh_token", current.refreshToken)
             )
             parseAndSave(response).accessToken
-        }.getOrElse {
-            store.clear()
+        } catch (error: SupabaseAuthException) {
+            // Clear only when Supabase explicitly rejects the refresh token.
+            if (error.statusCode == 400 || error.statusCode == 401) store.clear()
+            null
+        } catch (_: Exception) {
+            // Preserve the encrypted session during transient network failures.
             null
         }
     }
@@ -155,6 +167,22 @@ class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
         return session
     }
 
+    private fun readLimitedResponse(input: java.io.InputStream): String {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > MAX_AUTH_RESPONSE_BYTES) {
+                throw IllegalStateException("Supabase authentication response exceeded the size limit.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
     private fun request(path: String, body: JSONObject): JSONObject {
         val connection = URL(settings.projectUrl + path).openConnection() as HttpURLConnection
         try {
@@ -168,17 +196,21 @@ class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            val text = stream?.use { readLimitedResponse(it) }.orEmpty()
             if (status !in 200..299) {
                 val message = runCatching {
                     JSONObject(text).optString("msg")
                         .ifBlank { JSONObject(text).optString("message") }
                 }.getOrDefault("")
-                throw IllegalStateException(message.ifBlank { "Sign-in request failed ($status)." })
+                throw SupabaseAuthException(status, message.take(240).ifBlank { "Sign-in request failed ($status)." })
             }
             return JSONObject(text)
         } finally {
             connection.disconnect()
         }
+    }
+    
+    private companion object {
+        const val MAX_AUTH_RESPONSE_BYTES = 256 * 1024
     }
 }
