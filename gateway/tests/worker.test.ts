@@ -183,3 +183,79 @@ test("returns a valid provider response and applies allowed CORS headers", async
   const data = await response.json() as { choices: Array<{ message: { content: string } }> };
   assert.equal(data.choices[0].message.content, "Hello from JERO");
 });
+
+
+function embeddingRequest(input: unknown) {
+  return new Request("https://gateway.example/v1/embeddings", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer valid-user-token",
+      origin: "https://app.example"
+    },
+    body: JSON.stringify({ model: "client-selected-model", input })
+  });
+}
+
+test("embedding route uses the configured model and returns provider embeddings", async (t) => {
+  let providerPayload: any = null;
+  installFetch(t, async (url, init) => {
+    if (url.endsWith("/auth/v1/user")) return authOk();
+    if (url.endsWith("/rpc/jero_consume_ai_quota")) return quotaOk(true);
+    assert.equal(url, "https://provider.example/v1/embeddings");
+    providerPayload = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({
+      object: "list",
+      data: [{ object: "embedding", index: 0, embedding: [0.1, 0.2, 0.3] }]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+
+  const response = await worker.fetch(embeddingRequest("JERO memory text"), env);
+  assert.equal(response.status, 200);
+  assert.equal(providerPayload.model, "configured-embedding");
+  assert.equal(providerPayload.input, "JERO memory text");
+  assert.equal(providerPayload.model === "client-selected-model", false);
+  const data = await response.json() as { data: Array<{ embedding: number[] }> };
+  assert.deepEqual(data.data[0].embedding, [0.1, 0.2, 0.3]);
+});
+
+test("embedding route rejects invalid input before quota or provider calls", async (t) => {
+  installFetch(t, async (url) => {
+    if (url.endsWith("/auth/v1/user")) return authOk();
+    assert.fail("invalid embedding input must not consume quota or call provider: " + url);
+  });
+  const response = await worker.fetch(embeddingRequest("   "), env);
+  assert.equal(response.status, 400);
+});
+
+test("embedding provider failures are safely mapped to 502", async (t) => {
+  installFetch(t, async (url) => {
+    if (url.endsWith("/auth/v1/user")) return authOk();
+    if (url.endsWith("/rpc/jero_consume_ai_quota")) return quotaOk(true);
+    return new Response("private embedding provider error", { status: 503 });
+  });
+  const response = await worker.fetch(embeddingRequest("safe test input"), env);
+  assert.equal(response.status, 502);
+  assert.doesNotMatch(await response.text(), /private embedding provider error/);
+});
+
+test("unsupported methods and routes are rejected", async (t) => {
+  installFetch(t, async () => {
+    assert.fail("unsupported requests must not contact external services");
+  });
+  const methodResponse = await worker.fetch(new Request(
+    "https://gateway.example/v1/chat/completions",
+    { method: "GET" }
+  ), env);
+  assert.equal(methodResponse.status, 405);
+
+  const routeResponse = await worker.fetch(new Request(
+    "https://gateway.example/v1/not-a-route",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    }
+  ), env);
+  assert.equal(routeResponse.status, 404);
+});
