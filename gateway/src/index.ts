@@ -12,6 +12,7 @@ export interface Env {
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_UPSTREAM_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_MESSAGES = 40;
 const MAX_TEXT_CHARS = 20_000;
 
@@ -101,6 +102,42 @@ async function readLimitedBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(bytes);
 }
 
+
+async function readLimitedResponse(response: Response): Promise<string | null> {
+  if (!response.body) return null;
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > MAX_UPSTREAM_RESPONSE_BYTES) {
+    await response.body.cancel();
+    return null;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_UPSTREAM_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 function validateChat(body: any, env: Env): { model: string; messages: Array<{role:string;content:string}>; max_tokens: number } | null {
   if (!body || !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > MAX_MESSAGES) return null;
   const messages = [];
@@ -139,14 +176,25 @@ async function proxy(path: string, payload: unknown, env: Env): Promise<Response
 
   if (!upstream.ok) {
     // Do not leak provider response bodies, credentials, or internal details.
+    await upstream.body?.cancel();
     return json({ error: "The configured AI provider could not complete the request." }, 502);
   }
   const contentType = upstream.headers.get("content-type") || "";
-  if (!contentType.includes("application/json")) {
+  if (!contentType.toLowerCase().includes("application/json")) {
+    await upstream.body?.cancel();
     return json({ error: "The AI provider returned an unsupported response." }, 502);
   }
-  const data = await upstream.json();
-  return json(data, 200);
+
+  try {
+    const rawResponse = await readLimitedResponse(upstream);
+    if (rawResponse === null) {
+      return json({ error: "The AI provider response exceeded the allowed size." }, 502);
+    }
+    const data = JSON.parse(rawResponse);
+    return json(data, 200);
+  } catch {
+    return json({ error: "The AI provider returned an invalid response." }, 502);
+  }
 }
 
 export default {
