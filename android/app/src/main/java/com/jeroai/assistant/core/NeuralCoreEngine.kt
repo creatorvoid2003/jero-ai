@@ -83,6 +83,7 @@ class NeuralCoreEngine(
         if (query.isBlank()) return emptyList()
         val queryVector = embeddingProvider?.let {
             runCatching { it.embed(query) }.getOrNull()
+                ?.takeIf { vector -> vector.isNotEmpty() && vector.all(Float::isFinite) }
         }
         val terms = query.lowercase()
             .split(Regex("[^\\p{L}\\p{N}]+"))
@@ -91,9 +92,12 @@ class NeuralCoreEngine(
 
         return database.all().mapNotNull { node ->
             val vector = node.embedding
-            val score = if (queryVector != null && vector != null) {
+            val score = if (queryVector != null && vector != null &&
+                queryVector.size == vector.size) {
                 cosine(queryVector, vector)
             } else {
+                // A changed embedding model/dimension must not hide otherwise
+                // searchable memories; fall back to lexical retrieval.
                 lexicalScore(node, terms)
             }
             if (score > 0f) RetrievedNode(node, score) else null
