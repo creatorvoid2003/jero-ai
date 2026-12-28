@@ -53,6 +53,12 @@ async function authenticate(request: Request, env: Env): Promise<string | null> 
   return user.id || null;
 }
 
+function dailyRequestLimit(value?: string): number {
+  const parsed = Number(value ?? 50);
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return 50;
+  return Math.max(1, Math.min(500, parsed));
+}
+
 async function consumeQuota(userId: string, env: Env): Promise<boolean> {
   const response = await fetch(
     `${env.SUPABASE_URL.replace(/\/$/, "")}/rest/v1/rpc/jero_consume_ai_quota`,
@@ -65,7 +71,7 @@ async function consumeQuota(userId: string, env: Env): Promise<boolean> {
       },
       body: JSON.stringify({
         p_user_id: userId,
-        p_daily_limit: Math.max(1, Math.min(500, Number(env.DAILY_REQUEST_LIMIT || 50)))
+        p_daily_limit: dailyRequestLimit(env.DAILY_REQUEST_LIMIT)
       }),
       signal: AbortSignal.timeout(10_000)
     }
