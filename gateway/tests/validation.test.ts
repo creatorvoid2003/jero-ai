@@ -58,5 +58,5 @@ test("upstream response reader accepts responses within the byte limit", async (
 test("upstream response reader rejects oversized streamed responses", async () => {
   const large = new Uint8Array(4 * 1024 * 1024 + 1);
   const response = new Response(large);
-  await assert.rejects(readLimitedResponse(response), /cancel|closed|read/i);
+  assert.equal(await readLimitedResponse(response), null);
 });
