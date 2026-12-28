@@ -12,6 +12,7 @@ export interface Env {
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_AUTH_RESPONSE_BYTES = 64 * 1024;
 const MAX_UPSTREAM_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_MESSAGES = 40;
 const MAX_TEXT_CHARS = 20_000;
@@ -49,8 +50,17 @@ async function authenticate(request: Request, env: Env): Promise<string | null> 
     signal: AbortSignal.timeout(10_000)
   });
   if (!response.ok) return null;
-  const user = await response.json() as { id?: string };
-  return user.id || null;
+
+  const rawUser = await readLimitedResponse(response, MAX_AUTH_RESPONSE_BYTES);
+  if (rawUser === null) return null;
+  try {
+    const user = JSON.parse(rawUser) as { id?: unknown };
+    return typeof user.id === "string" && user.id.length > 0 && user.id.length <= 128
+      ? user.id
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function validateEnvironment(env: Env): boolean {
@@ -138,10 +148,13 @@ async function readLimitedBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(bytes);
 }
 
-export async function readLimitedResponse(response: Response): Promise<string | null> {
+export async function readLimitedResponse(
+  response: Response,
+  maxBytes = MAX_UPSTREAM_RESPONSE_BYTES
+): Promise<string | null> {
   if (!response.body) return null;
   const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > MAX_UPSTREAM_RESPONSE_BYTES) {
+  if (declaredLength > maxBytes) {
     await response.body.cancel();
     return null;
   }
@@ -154,7 +167,7 @@ export async function readLimitedResponse(response: Response): Promise<string | 
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_UPSTREAM_RESPONSE_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel();
         return null;
       }
