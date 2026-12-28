@@ -20,7 +20,7 @@ data class SupabaseAuthConfig(
     fun validated(): SupabaseAuthConfig {
         val normalized = projectUrl.trim().trimEnd('/')
         val parsed = runCatching { URL(normalized) }.getOrNull()
-        require(parsed?.protocol == "https" && !parsed.host.isNullOrBlank() &&
+        require(parsed != null && parsed.protocol == "https" && !parsed.host.isNullOrBlank() &&
             parsed.userInfo == null && parsed.query == null && parsed.ref == null) {
             "Supabase URL must be a valid HTTPS project URL."
         }
@@ -114,6 +114,7 @@ class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
     private val settings = config.validated()
     private val store = SecureSessionStore(context)
 
+    @Synchronized
     fun signInWithPassword(email: String, password: String): JeroUserSession {
         require(email.isNotBlank() && password.isNotBlank()) { "Email and password are required." }
         val response = request(
@@ -147,6 +148,7 @@ class SupabaseAuthClient(context: Context, config: SupabaseAuthConfig) {
 
     fun currentUserId(): String? = store.load()?.userId
 
+    @Synchronized
     fun signOutLocally() = store.clear()
 
     private fun parseAndSave(response: JSONObject): JeroUserSession {
