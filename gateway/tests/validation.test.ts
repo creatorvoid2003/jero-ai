@@ -23,6 +23,16 @@ test("gateway environment rejects missing secrets and invalid provider endpoints
   assert.equal(validateEnvironment({ ...env, SUPABASE_URL: "not-a-url" }), false);
 });
 
+test("gateway environment rejects decorated Supabase URLs and unsafe CORS origins", () => {
+  assert.equal(validateEnvironment({ ...env, SUPABASE_URL: "https://example.supabase.co/path" }), false);
+  assert.equal(validateEnvironment({ ...env, SUPABASE_URL: "https://example.supabase.co?next=/admin" }), false);
+  assert.equal(validateEnvironment({ ...env, SUPABASE_URL: "https://user:pass@example.supabase.co" }), false);
+  assert.equal(validateEnvironment({ ...env, ALLOWED_ORIGIN: "http://app.example" }), false);
+  assert.equal(validateEnvironment({ ...env, ALLOWED_ORIGIN: "https://app.example/path" }), false);
+  assert.equal(validateEnvironment({ ...env, ALLOWED_ORIGIN: "https://user:pass@app.example" }), false);
+  assert.equal(validateEnvironment({ ...env, ALLOWED_ORIGIN: "https://app.example" }), true);
+});
+
 test("chat validation uses the configured model and clamps token requests", () => {
   const result = validateChat({
     model: "untrusted-client-model",
