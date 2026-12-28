@@ -144,7 +144,10 @@ internal class NeuralCoreDatabase(context: Context) :
     private fun decodeVector(bytes: ByteArray): FloatArray? {
         if (bytes.isEmpty() || bytes.size % 4 != 0) return null
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        return FloatArray(bytes.size / 4) { buffer.float }
+        val vector = FloatArray(bytes.size / 4) { buffer.float }
+        // Reject corrupted or legacy non-finite values instead of allowing them
+        // to poison similarity scores throughout retrieval.
+        return vector.takeIf { values -> values.all(Float::isFinite) }
     }
 
     companion object {
