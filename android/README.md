@@ -63,3 +63,15 @@ GitHub Actions builds the debug APK and publishes it as the `jero-ai-debug-apk` 
 - Do not keep the microphone active invisibly.
 - Respect Android background execution, battery and thermal limits.
 - The user can stop the floating assistant from its expanded panel or Android's app controls.
+
+## Online gateway and account sessions
+
+The online adapter is split into three layers:
+
+- `SupabaseAuthClient.kt` signs in with Supabase Auth and stores the returned user session encrypted with an AES-GCM key held by Android Keystore.
+- `NeuralGatewayProvider.kt` sends authenticated chat and embedding requests to the JERO gateway. Provider credentials remain on the server.
+- `NeuralGatewayConfig.kt` validates the HTTPS gateway address and model aliases.
+
+Session refresh is serialized so simultaneous requests do not race rotating refresh tokens. A refresh-token rejection (HTTP 400/401) clears the unusable local session; temporary network or service failures preserve the encrypted session for a later retry. Authentication response bodies are capped at 256 KiB.
+
+All blocking network calls must run on `Dispatchers.IO`. The UI must not claim that online AI is live merely because account sign-in succeeded: the gateway must also be deployed, configured and reachable.
