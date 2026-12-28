@@ -239,6 +239,18 @@ test("embedding provider failures are safely mapped to 502", async (t) => {
   assert.doesNotMatch(await response.text(), /private embedding provider error/);
 });
 
+test("rejects incomplete gateway configuration before contacting external services", async (t) => {
+  installFetch(t, async () => {
+    assert.fail("invalid server configuration must fail before external requests");
+  });
+  const response = await worker.fetch(
+    chatRequest(),
+    { ...env, AI_PROVIDER_API_KEY: "" }
+  );
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /configuration is incomplete or invalid/);
+});
+
 test("unsupported methods and routes are rejected", async (t) => {
   installFetch(t, async () => {
     assert.fail("unsupported requests must not contact external services");
