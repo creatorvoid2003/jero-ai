@@ -50,24 +50,15 @@ internal class NeuralCoreDatabase(context: Context) :
             "CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_nodes_fts " +
                 "USING fts4(node_id, title, content, tags)"
         )
-        db.execSQL(
-            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_ai AFTER INSERT ON knowledge_nodes BEGIN
-                INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
-                VALUES (new.id, new.title, new.content, new.tags);
-            END""".trimIndent()
-        )
+        // FTS writes are synchronized explicitly in save(); keeping INSERT/UPDATE
+        // triggers as well can leave stale rows on some Android SQLite builds.
+        db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_ai")
         db.execSQL(
             """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_ad AFTER DELETE ON knowledge_nodes BEGIN
                 DELETE FROM knowledge_nodes_fts WHERE node_id = old.id;
             END""".trimIndent()
         )
-        db.execSQL(
-            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_au AFTER UPDATE ON knowledge_nodes BEGIN
-                DELETE FROM knowledge_nodes_fts WHERE node_id = old.id;
-                INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
-                VALUES (new.id, new.title, new.content, new.tags);
-            END""".trimIndent()
-        )
+        db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_au")
         db.execSQL(
             """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
                 SELECT id, title, content, tags FROM knowledge_nodes
@@ -104,6 +95,12 @@ internal class NeuralCoreDatabase(context: Context) :
             if (updated == 0) {
                 db.insertOrThrow("knowledge_nodes", null, values)
             }
+            // Rebuild exactly one FTS row from the committed base-row values.
+            db.execSQL(
+                """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
+                    SELECT id, title, content, tags FROM knowledge_nodes WHERE id = ?""".trimIndent(),
+                arrayOf(node.id)
+            )
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
