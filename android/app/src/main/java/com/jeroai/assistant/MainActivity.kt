@@ -76,7 +76,10 @@ private fun TradingDesk(context: Context) {
                 "Journal" -> item { Journal(context) }
                 "Coach" -> item { OfflineLearningCoach() }
                 "Paper Lab" -> item { PaperTradingLab(context) }
-                "Backtest" -> item { BacktestLab(context) }
+                "Backtest" -> {
+                    item { BacktestLab(context) }
+                    item { TimedBacktestLab(context) }
+                }
                 "Online AI" -> item { OnlineAiLab(context) }
                 "Market Data" -> item { MarketDataLab(context) }
                 "Economic Calendar" -> item { EconomicCalendarLab(context) }
