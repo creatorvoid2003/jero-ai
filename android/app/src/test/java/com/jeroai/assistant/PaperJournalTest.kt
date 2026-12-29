@@ -51,6 +51,24 @@ class PaperJournalTest {
         assertEquals(0.0, summary.maxDrawdownR, 0.0)
     }
 
+
+    @Test fun exportsRecordsInChronologicalOrder() {
+        val rows = listOf(
+            record(PaperOutcome.LOSS, -1.0, 200L),
+            record(PaperOutcome.WIN, 1.5, 100L)
+        )
+        val lines = paperJournalCsv(rows).lines()
+        assertEquals("recorded_at_utc,symbol,direction,setup,outcome,result_r", lines.first())
+        assertTrue(lines[1].endsWith(",WIN,1.50"))
+        assertTrue(lines[2].endsWith(",LOSS,-1.00"))
+    }
+
+    @Test fun csvExportRejectsInvalidRecords() {
+        assertThrows(IllegalArgumentException::class.java) {
+            paperJournalCsv(listOf(record(PaperOutcome.WIN, -1.0, 100L)))
+        }
+    }
+
     @Test fun rejectsInvalidRecordsDuringSummary() {
         val invalid = record(PaperOutcome.WIN, -1.0, 100L)
         assertThrows(IllegalArgumentException::class.java) {
