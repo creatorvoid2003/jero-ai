@@ -11,6 +11,7 @@ interface VectorSearchIndex {
     fun remove(nodeId: String)
     fun candidates(query: FloatArray, limit: Int = 2000): List<String>
     fun rebuild(vectors: Sequence<Pair<String, FloatArray>>)
+    fun clear()
     fun indexedCount(): Int
 }
 
@@ -75,10 +76,15 @@ internal class RandomProjectionVectorIndex(
 
     @Synchronized
     override fun rebuild(vectors: Sequence<Pair<String, FloatArray>>) {
+        clear()
+        vectors.forEach { (id, vector) -> upsert(id, vector) }
+    }
+
+    @Synchronized
+    override fun clear() {
         buckets.clear()
         nodeBuckets.clear()
         nodeDimensions.clear()
-        vectors.forEach { (id, vector) -> upsert(id, vector) }
     }
 
     @Synchronized
