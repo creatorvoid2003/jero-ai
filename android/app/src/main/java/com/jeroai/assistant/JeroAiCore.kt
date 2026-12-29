@@ -78,10 +78,21 @@ class JeroAiCore(
             return AiCoreResult.Rejected("The supplied learning context is too large.")
         }
 
+        val reasoningPlan = AiReasoningPipeline.plan(
+            evidence = context.verifiedFacts.mapIndexed { index, fact ->
+                AiEvidence(sourceId = "context-$index", title = context.sourceLabel ?: "Supplied learning context", excerpt = fact)
+            },
+            marketDataObservedAt = context.observedAt
+        )
+        val preparedContext = context.copy(
+            verifiedFacts = reasoningPlan.evidence.map { "${it.title}: ${it.excerpt}" } +
+                reasoningPlan.evidenceDisclosure + reasoningPlan.marketDataDisclosure,
+            sourceLabel = reasoningPlan.evidenceDisclosure
+        )
         val input = AiModelInput(
             systemInstruction = SYSTEM_INSTRUCTION,
             userMessage = prompt,
-            context = context,
+            context = preparedContext,
             conversation = memory.recent()
         )
         val raw = try {
