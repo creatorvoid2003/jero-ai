@@ -53,7 +53,7 @@ data class AiModelInput(
     val conversation: List<AiTurn>
 )
 
-interface AiModelAdapter {
+fun interface AiModelAdapter {
     fun generate(input: AiModelInput): String
 }
 
@@ -103,7 +103,7 @@ class JeroAiCore(
     fun clearConversation() = memory.clear()
 
     companion object {
-        const val SYSTEM_INSTRUCTION = """
+        val SYSTEM_INSTRUCTION = """
 You are JERO AI, an educational foreign-exchange learning assistant.
 Explain concepts, indicators, data limitations and historical research methods.
 Do not issue buy/sell signals, entry prices, stop-loss or take-profit instructions,
