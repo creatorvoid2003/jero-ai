@@ -87,6 +87,25 @@ object JeroOnlineAi {
 
 private data class AiMessage(val fromUser: Boolean, val text: String)
 
+private fun retrieveSavedKnowledge(context: Context, question: String): List<String> {
+    val raw = context.getSharedPreferences("jero_knowledge_base", Context.MODE_PRIVATE)
+        .getString("documents", "[]").orEmpty()
+    val sources = runCatching {
+        val array = org.json.JSONArray(raw)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            KnowledgeSource(
+                id = item.optLong("id", index.toLong()).toString(),
+                title = item.optString("title", "Saved note"),
+                text = item.optString("content", "")
+            )
+        }
+    }.getOrDefault(emptyList())
+    return LocalKnowledgeRetriever(maxSources = 10, maxMatches = 3)
+        .retrieve(question, sources)
+        .map { match -> "Source: ${match.title}\\n${match.excerpt}" }
+}
+
 @androidx.compose.runtime.Composable
 fun OnlineAiLab(context: Context) {
     val prefs = androidx.compose.runtime.remember(context) { context.getSharedPreferences("jero_online_services", Context.MODE_PRIVATE) }
@@ -213,7 +232,12 @@ fun OnlineAiLab(context: Context) {
                     status = "Connecting to your backend…"
                     scope.launch {
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            aiCore.ask(prompt)
+                            val retrievedFacts = retrieveSavedKnowledge(context, prompt)
+                            aiCore.ask(prompt, AiContext(
+                                topic = "Local educational knowledge retrieval",
+                                verifiedFacts = retrievedFacts,
+                                sourceLabel = if (retrievedFacts.isEmpty()) null else "Locally saved documents"
+                            ))
                         }
                         when (result) {
                             is AiCoreResult.Answer -> {
