@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private val CalendarPanel = Color(0xFF122033)
 private val CalendarMuted = Color(0xFF9BAFC4)
@@ -59,6 +61,9 @@ fun EconomicCalendarLab(context: Context) {
         }.getOrDefault(emptyList())
     }
     val visibleEvents = events.filter { filter == "ALL" || it.impact.name == filter }.sortedBy { it.timestampSeconds }
+    val deviceZone = remember { ZoneId.systemDefault() }
+    val localTimeFormatter = remember(deviceZone) { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(deviceZone) }
+    val nowSeconds = Instant.now().epochSecond
 
     Card(colors = CardDefaults.cardColors(containerColor = CalendarPanel), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -117,7 +122,9 @@ fun EconomicCalendarLab(context: Context) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         Text(item.currency + " • " + item.impact.name, color = CalendarAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(Instant.ofEpochSecond(item.timestampSeconds).toString(), color = CalendarMuted, fontSize = 10.sp)
+                        Text("UTC: " + Instant.ofEpochSecond(item.timestampSeconds).toString(), color = CalendarMuted, fontSize = 10.sp)
+                        Text("Device local: " + localTimeFormatter.format(Instant.ofEpochSecond(item.timestampSeconds)), color = CalendarMuted, fontSize = 10.sp)
+                        Text(if (item.timestampSeconds >= nowSeconds) "Upcoming (manual entry)" else "Past event (manual entry)", color = CalendarMuted, fontSize = 9.sp)
                         Text(item.source, color = CalendarMuted, fontSize = 9.sp)
                     }
                 }
