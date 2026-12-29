@@ -27,7 +27,8 @@ internal class NeuralCoreDatabase(context: Context) :
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX idx_nodes_kind ON knowledge_nodes(kind)")
-        db.execSQL("CREATE INDEX idx_nodes_updated ON knowledge_nodes(updated_at DESC)")
+        db.execSQL("CREATE INDEX idx_nodes_updated ON knowledge_nodes(updated_at DESC, id DESC)")
+        createSearchIndex(db)
         db.execSQL(
             """CREATE TABLE core_feedback (
                 id TEXT PRIMARY KEY NOT NULL,
@@ -41,7 +42,37 @@ internal class NeuralCoreDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future schema migrations must preserve user knowledge.
+        if (oldVersion < 2) createSearchIndex(db)
+    }
+
+    private fun createSearchIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_nodes_fts " +
+                "USING fts4(node_id, title, content, tags)"
+        )
+        db.execSQL(
+            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_ai AFTER INSERT ON knowledge_nodes BEGIN
+                INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
+                VALUES (new.id, new.title, new.content, new.tags);
+            END""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_ad AFTER DELETE ON knowledge_nodes BEGIN
+                DELETE FROM knowledge_nodes_fts WHERE node_id = old.id;
+            END""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_au AFTER UPDATE ON knowledge_nodes BEGIN
+                DELETE FROM knowledge_nodes_fts WHERE node_id = old.id;
+                INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
+                VALUES (new.id, new.title, new.content, new.tags);
+            END""".trimIndent()
+        )
+        db.execSQL(
+            """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
+                SELECT id, title, content, tags FROM knowledge_nodes
+                WHERE NOT EXISTS (SELECT 1 FROM knowledge_nodes_fts)""".trimIndent()
+        )
     }
 
     @Synchronized
@@ -132,6 +163,28 @@ internal class NeuralCoreDatabase(context: Context) :
     }
 
     @Synchronized
+    fun lexicalCandidates(query: String, limit: Int = 1000): List<KnowledgeNode> {
+        val terms = query.lowercase()
+            .split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+            .filter { it.length > 1 }
+            .distinct()
+        if (terms.isEmpty()) return emptyList()
+        // FTS4 MATCH receives quoted tokens only; raw user syntax is never passed through.
+        val match = terms.joinToString(" OR ") { "\\"$it\\"" }
+        val result = ArrayList<KnowledgeNode>()
+        readableDatabase.rawQuery(
+            """SELECT n.* FROM knowledge_nodes n
+                JOIN knowledge_nodes_fts f ON f.node_id = n.id
+                WHERE knowledge_nodes_fts MATCH ?
+                ORDER BY n.updated_at DESC, n.id DESC LIMIT ?""".trimIndent(),
+            arrayOf(match, limit.coerceIn(1, 5000).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result.add(cursor.toNode())
+        }
+        return result
+    }
+
+    @Synchronized
     fun deleteNode(id: String): Boolean =
         writableDatabase.delete("knowledge_nodes", "id = ?", arrayOf(id)) > 0
 
@@ -197,6 +250,6 @@ internal class NeuralCoreDatabase(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "jero_neural_core.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
     }
 }
