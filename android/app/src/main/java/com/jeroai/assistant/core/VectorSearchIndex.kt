@@ -65,20 +65,22 @@ internal class RandomProjectionVectorIndex(
     override fun candidates(query: FloatArray, limit: Int): List<String> {
         if (query.isEmpty() || query.any { !it.isFinite() } || limit <= 0) return emptyList()
         val votes = HashMap<String, Int>()
-        signatures(query).forEachIndexed { table, signature ->
+        val querySignatures = signatures(query)
+        for (table in querySignatures.indices) {
+            val signature = querySignatures[table]
             // Probe the exact bucket plus every one-bit neighbour. A small
             // angular change can flip one projection sign; neighbouring-bucket
             // probes recover those candidates without scanning the full index.
-            val probes = sequence {
-                yield(signature)
-                for (bit in 0 until bitsPerTable) yield(signature xor (1L shl bit))
-            }
-            probes.forEach { probe ->
+            fun countBucket(probe: Long) {
                 buckets[Bucket(table, probe)]?.forEach { id ->
                     if (nodeDimensions[id] == query.size) {
                         votes[id] = (votes[id] ?: 0) + 1
                     }
                 }
+            }
+            countBucket(signature)
+            for (bit in 0 until bitsPerTable) {
+                countBucket(signature xor (1L shl bit))
             }
         }
         // Prefer IDs supported by more independent table/bucket probes.
