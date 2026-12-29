@@ -128,4 +128,55 @@ class NeuralCoreDatabaseTest {
         }
     }
 
+    @Test
+    fun versionOneDatabaseMigratesExistingMemoriesIntoFullTextIndex() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("jero_neural_core.db")
+        val legacy = object : android.database.sqlite.SQLiteOpenHelper(
+            context, "jero_neural_core.db", null, 1
+        ) {
+            override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE knowledge_nodes (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        title TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        tags TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        confidence REAL NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        embedding BLOB
+                    )""".trimIndent()
+                )
+                db.execSQL(
+                    """INSERT INTO knowledge_nodes
+                        (id,title,content,kind,tags,source,confidence,created_at,updated_at,embedding)
+                        VALUES ('legacy-1','Legacy migration note','Preserve old memories',
+                        'FACT','[\"migration\"]','test',1.0,100,100,NULL)""".trimIndent()
+                )
+            }
+            override fun onUpgrade(
+                db: android.database.sqlite.SQLiteDatabase,
+                oldVersion: Int,
+                newVersion: Int
+            ) = Unit
+        }
+        legacy.writableDatabase
+        legacy.close()
+
+        val upgraded = NeuralCoreDatabase(context)
+        try {
+            assertEquals(
+                listOf("legacy-1"),
+                upgraded.lexicalCandidates("migration").map { it.id }
+            )
+            assertEquals("Legacy migration note", upgraded.get("legacy-1")?.title)
+        } finally {
+            upgraded.close()
+            context.deleteDatabase("jero_neural_core.db")
+        }
+    }
+
 }
