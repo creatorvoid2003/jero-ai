@@ -74,7 +74,7 @@ internal class NeuralCoreDatabase(context: Context) :
     }
 
     private fun tokenize(value: String): List<String> =
-        value.lowercase().split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+        value.lowercase().split(Regex("[^\p{L}\p{N}]+"))
             .filter { it.length > 1 }.distinct()
 
     private fun replaceIndexedTerms(
