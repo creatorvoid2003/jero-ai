@@ -154,7 +154,7 @@ class NeuralCoreDatabaseTest {
                     """INSERT INTO knowledge_nodes
                         (id,title,content,kind,tags,source,confidence,created_at,updated_at,embedding)
                         VALUES ('legacy-1','Legacy migration note','Preserve old memories',
-                        'FACT','[\"migration\"]','test',1.0,100,100,NULL)""".trimIndent()
+                        'FACT','["migration"]','test',1.0,100,100,NULL)""".trimIndent()
                 )
             }
             override fun onUpgrade(
