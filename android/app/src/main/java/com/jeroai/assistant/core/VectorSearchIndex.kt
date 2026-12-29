@@ -1,0 +1,108 @@
+package com.jeroai.assistant.core
+
+import java.util.Random
+import kotlin.math.min
+
+/**
+ * Candidate-generation contract for local vector retrieval.
+ * Implementations may be approximate; callers must rerank candidates.
+ */
+interface VectorSearchIndex {
+    fun upsert(nodeId: String, vector: FloatArray)
+    fun remove(nodeId: String)
+    fun candidates(query: FloatArray, limit: Int = 2000): List<String>
+    fun rebuild(vectors: Sequence<Pair<String, FloatArray>>)
+    fun indexedCount(): Int
+}
+
+/**
+ * Multi-table random-hyperplane LSH index.
+ *
+ * Each table hashes a vector by the signs of deterministic random projections.
+ * Similar vectors have a higher probability of sharing a bucket. This is an
+ * in-process index reconstructed from SQLite embeddings when the engine starts;
+ * it is not a persistent source of truth. Exact cosine reranking remains required.
+ */
+internal class RandomProjectionVectorIndex(
+    private val tableCount: Int = 12,
+    private val bitsPerTable: Int = 10
+) : VectorSearchIndex {
+    private data class Bucket(val table: Int, val signature: Long)
+
+    private val buckets = HashMap<Bucket, MutableSet<String>>()
+    private val nodeBuckets = HashMap<String, List<Bucket>>()
+    private val nodeDimensions = HashMap<String, Int>()
+
+    init {
+        require(tableCount in 1..32)
+        require(bitsPerTable in 1..20)
+    }
+
+    @Synchronized
+    override fun upsert(nodeId: String, vector: FloatArray) {
+        remove(nodeId)
+        if (nodeId.isBlank() || vector.isEmpty() || vector.any { !it.isFinite() }) return
+        val keys = signatures(vector).mapIndexed { table, signature ->
+            Bucket(table, signature)
+        }
+        keys.forEach { key -> buckets.getOrPut(key) { LinkedHashSet() }.add(nodeId) }
+        nodeBuckets[nodeId] = keys
+        nodeDimensions[nodeId] = vector.size
+    }
+
+    @Synchronized
+    override fun remove(nodeId: String) {
+        nodeBuckets.remove(nodeId)?.forEach { key ->
+            buckets[key]?.let { ids ->
+                ids.remove(nodeId)
+                if (ids.isEmpty()) buckets.remove(key)
+            }
+        }
+        nodeDimensions.remove(nodeId)
+    }
+
+    @Synchronized
+    override fun candidates(query: FloatArray, limit: Int): List<String> {
+        if (query.isEmpty() || query.any { !it.isFinite() } || limit <= 0) return emptyList()
+        val found = LinkedHashSet<String>()
+        signatures(query).forEachIndexed { table, signature ->
+            buckets[Bucket(table, signature)]?.let(found::addAll)
+        }
+        return found.asSequence()
+            .filter { nodeDimensions[it] == query.size }
+            .take(limit.coerceAtMost(10000))
+            .toList()
+    }
+
+    @Synchronized
+    override fun rebuild(vectors: Sequence<Pair<String, FloatArray>>) {
+        buckets.clear()
+        nodeBuckets.clear()
+        nodeDimensions.clear()
+        vectors.forEach { (id, vector) -> upsert(id, vector) }
+    }
+
+    @Synchronized
+    override fun indexedCount(): Int = nodeBuckets.size
+
+    private fun signatures(vector: FloatArray): List<Long> =
+        (0 until tableCount).map { table ->
+            var signature = 0L
+            for (bit in 0 until bitsPerTable) {
+                val random = Random(
+                    0x4A45524F4C53484CL xor
+                        (vector.size.toLong() shl 32) xor
+                        (table.toLong() shl 16) xor bit.toLong()
+                )
+                var dot = 0.0
+                for (value in vector) {
+                    // Box-Muller is unnecessary here; a stable symmetric projection
+                    // is sufficient for the sign-based LSH hyperplane.
+                    val weight = random.nextDouble() * 2.0 - 1.0
+                    dot += value.toDouble() * weight
+                }
+                if (dot >= 0.0) signature = signature or (1L shl bit)
+            }
+            signature
+        }
+}
