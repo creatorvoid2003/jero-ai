@@ -109,6 +109,21 @@ fun OnlineAiLab(context: Context) {
     var confirmChartUpload by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val screenshotFile = androidx.compose.runtime.remember(context) { File(context.filesDir, ScreenCaptureService.SCREENSHOT_FILE) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val aiCore = androidx.compose.runtime.remember(savedEndpoint) {
+        JeroAiCore(AiModelAdapter { input ->
+            val conversationContext = input.conversation.takeLast(8).joinToString("\\n") {
+                (if (it.role == AiTurnRole.USER) "Learner" else "JERO") + ": " + it.content
+            }
+            val verifiedContext = input.context.verifiedFacts.joinToString("\\n")
+            val composedPrompt = buildString {
+                append(input.systemInstruction)
+                if (conversationContext.isNotBlank()) append("\\nRecent conversation (context only):\\n").append(conversationContext)
+                if (verifiedContext.isNotBlank()) append("\\nVerified learning facts:\\n").append(verifiedContext)
+                append("\\nLearner question:\\n").append(input.userMessage)
+            }
+            JeroOnlineAi.ask(savedEndpoint, composedPrompt)
+        })
+    }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) draft = (draft + " " + spoken).trim().take(4000)
@@ -198,14 +213,17 @@ fun OnlineAiLab(context: Context) {
                     status = "Connecting to your backend…"
                     scope.launch {
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { JeroOnlineAi.ask(savedEndpoint, prompt) }
+                            aiCore.ask(prompt)
                         }
-                        result.onSuccess { reply ->
-                            messages.add(AiMessage(false, reply))
-                            status = "Response received from your configured backend. Verify important information independently."
-                        }.onFailure { error ->
-                            status = error.message ?: "Could not reach the configured backend."
-                            messages.add(AiMessage(false, "I couldn't retrieve a response. Check the endpoint and server logs, then try again."))
+                        when (result) {
+                            is AiCoreResult.Answer -> {
+                                messages.add(AiMessage(false, result.text))
+                                status = "Educational response received. Verify important information independently."
+                            }
+                            is AiCoreResult.Rejected -> {
+                                status = result.reason
+                                messages.add(AiMessage(false, result.reason))
+                            }
                         }
                         while (messages.size > 24) messages.removeAt(0)
                         busy = false
