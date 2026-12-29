@@ -42,7 +42,6 @@ internal class NeuralCoreDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) createSearchIndex(db)
         if (oldVersion < 3) {
             db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_ai")
             db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_au")
@@ -56,27 +55,6 @@ internal class NeuralCoreDatabase(context: Context) :
                 }
             }
         }
-    }
-
-    private fun createSearchIndex(db: SQLiteDatabase) {
-        db.execSQL(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_nodes_fts " +
-                "USING fts4(node_id, title, content, tags)"
-        )
-        // FTS writes are synchronized explicitly in save(); keeping INSERT/UPDATE
-        // triggers as well can leave stale rows on some Android SQLite builds.
-        db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_ai")
-        db.execSQL(
-            """CREATE TRIGGER IF NOT EXISTS knowledge_nodes_ad AFTER DELETE ON knowledge_nodes BEGIN
-                DELETE FROM knowledge_nodes_fts WHERE node_id = old.id;
-            END""".trimIndent()
-        )
-        db.execSQL("DROP TRIGGER IF EXISTS knowledge_nodes_au")
-        db.execSQL(
-            """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
-                SELECT id, title, content, tags FROM knowledge_nodes
-                WHERE NOT EXISTS (SELECT 1 FROM knowledge_nodes_fts)""".trimIndent()
-        )
     }
 
     private fun createTokenIndex(db: SQLiteDatabase) {
@@ -129,8 +107,8 @@ internal class NeuralCoreDatabase(context: Context) :
             if (node.embedding == null) putNull("embedding")
             else put("embedding", encodeVector(node.embedding))
         }
-        // Use a real UPDATE for existing rows so the FTS update trigger runs
-        // reliably; REPLACE can bypass delete-trigger behavior on SQLite.
+        // Update the node and its token index in one transaction; REPLACE can
+        // bypass delete-trigger behaviour on some SQLite builds.
         val db = writableDatabase
         db.beginTransaction()
         try {
