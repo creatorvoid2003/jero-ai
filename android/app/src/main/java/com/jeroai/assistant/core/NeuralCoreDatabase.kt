@@ -95,11 +95,22 @@ internal class NeuralCoreDatabase(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // Remove the prior FTS row explicitly before updating. This also
+            // protects against SQLite/FTS4 trigger differences across Android builds.
+            db.delete("knowledge_nodes_fts", "node_id = ?", arrayOf(node.id))
             val updated = db.update(
                 "knowledge_nodes", values, "id = ?", arrayOf(node.id)
             )
             if (updated == 0) {
                 db.insertOrThrow("knowledge_nodes", null, values)
+            } else {
+                // Reinsert the exact current row explicitly; the transaction keeps
+                // the base table and search index atomic.
+                db.execSQL(
+                    """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
+                        SELECT id, title, content, tags FROM knowledge_nodes WHERE id = ?""",
+                    arrayOf(node.id)
+                )
             }
             db.setTransactionSuccessful()
         } finally {
