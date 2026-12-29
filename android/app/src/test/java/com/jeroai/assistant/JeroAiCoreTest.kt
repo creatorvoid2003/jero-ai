@@ -10,7 +10,9 @@ class JeroAiCoreTest {
         val result = core.ask("Explain RSI", AiContext(topic = "Indicators", verifiedFacts = listOf("RSI is a momentum oscillator.")))
         assertTrue(result is AiCoreResult.Answer)
         assertEquals("Explain RSI", captured?.userMessage)
-        assertEquals(1, captured?.context?.verifiedFacts?.size)
+        assertEquals(3, captured?.context?.verifiedFacts?.size)
+        assertTrue(captured?.context?.verifiedFacts?.any { it.contains("not independently verified") } == true)
+        assertTrue(captured?.context?.verifiedFacts?.any { it.contains("No current market-data timestamp") } == true)
         assertTrue(captured?.systemInstruction?.contains("Do not issue buy/sell signals") == true)
     }
 
