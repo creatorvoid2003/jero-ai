@@ -1,6 +1,7 @@
 package com.jeroai.assistant
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,6 +143,15 @@ fun PaperTradingLab(context: Context) {
                 val parts = line.split("|")
                 Text(parts.joinToString(" • "), color = Color(0xFFCBD5E1), fontSize = 11.sp)
             }
+            TextButton(onClick = {
+                val csv = paperJournalCsv(journalRecords)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(Intent.EXTRA_SUBJECT, "JERO AI paper journal export")
+                    putExtra(Intent.EXTRA_TEXT, csv)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share paper journal CSV"))
+            }, enabled = journalRecords.isNotEmpty()) { Text("SHARE JOURNAL CSV") }
             TextButton(onClick = {
                 records = ""
                 prefs.edit().remove("records").apply()
