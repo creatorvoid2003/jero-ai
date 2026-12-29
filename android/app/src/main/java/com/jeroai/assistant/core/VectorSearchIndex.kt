@@ -89,14 +89,14 @@ internal class RandomProjectionVectorIndex(
         // needs only a small reranking window.
         data class CandidateVote(val id: String, val votes: Int)
         val candidateLimit = limit.coerceAtMost(10000)
-        val best = PriorityQueue<CandidateVote>(
+        val candidateOrder =
             compareBy<CandidateVote> { it.votes }.thenByDescending { it.id }
-        )
+        val best = PriorityQueue(candidateOrder)
         votes.forEach { (id, count) ->
             val candidate = CandidateVote(id, count)
             if (best.size < candidateLimit) {
                 best.add(candidate)
-            } else if (best.comparator().compare(candidate, best.peek()) > 0) {
+            } else if (candidateOrder.compare(candidate, best.peek()) > 0) {
                 best.poll()
                 best.add(candidate)
             }
