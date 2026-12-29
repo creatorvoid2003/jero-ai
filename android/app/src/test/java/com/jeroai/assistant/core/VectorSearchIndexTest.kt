@@ -241,7 +241,7 @@ class VectorSearchIndexTest {
             }
         }
 
-        index.rebuild(live.asSequence())
+        index.rebuild(live.map { (id, vector) -> id to vector }.asSequence())
         assertEquals(live.size, index.indexedCount())
         live.forEach { (id, vector) ->
             assertTrue("Node $id missing after rebuild", index.candidates(vector, 200).contains(id))
