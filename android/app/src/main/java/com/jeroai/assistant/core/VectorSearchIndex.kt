@@ -1,7 +1,6 @@
 package com.jeroai.assistant.core
 
 import java.util.Random
-import kotlin.math.min
 
 /**
  * Candidate-generation contract for local vector retrieval.
