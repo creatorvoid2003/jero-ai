@@ -21,6 +21,7 @@ Implemented in the Android client:
 - One latest full-screen screenshot saved locally every 15 seconds, downscaled and JPEG-compressed through a temporary file to avoid partial previews. It is never uploaded automatically.
 - Screenshot preview refresh while the desk is open.
 - Configurable HTTPS online AI client. API-provider secrets are not stored in the APK.
+- Educational AI orchestration core with a model-adapter interface, bounded in-memory conversation context, prompt policy, input-size checks and a conservative response guard. The core is connected to the Online AI chat flow; it still requires a real configured backend/model and does not itself contain an LLM.
 - User-initiated voice dictation and tap-to-read speech output through Android speech services; JERO does not listen or speak in the background.
 - Personal knowledge base for up to 10 small text-based documents, with offline search, individual deletion and optional one-time AI explanation after confirmation.
 - Optional one-time screenshot submission for chart explanation, only after an explicit confirmation dialog. Screenshot size is limited and the user is warned to hide account/personal information.
