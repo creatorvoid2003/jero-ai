@@ -110,4 +110,25 @@ class VectorSearchIndexTest {
         return dot / (kotlin.math.sqrt(leftNorm) * kotlin.math.sqrt(rightNorm))
     }
 
+
+    @Test
+    fun cappedCandidateSelectionIsStableAcrossInsertionOrder() {
+        val random = java.util.Random(991L)
+        val vectors = (0 until 120).associate { id ->
+            id.toString() to FloatArray(16) { random.nextGaussian().toFloat() }
+        }
+        val first = RandomProjectionVectorIndex()
+        val second = RandomProjectionVectorIndex()
+        vectors.forEach { (id, vector) -> first.upsert(id, vector) }
+        vectors.entries.toList().asReversed().forEach { (id, vector) ->
+            second.upsert(id, vector)
+        }
+
+        val query = vectors.getValue("0")
+        assertEquals(
+            first.candidates(query, limit = 12),
+            second.candidates(query, limit = 12)
+        )
+    }
+
 }
