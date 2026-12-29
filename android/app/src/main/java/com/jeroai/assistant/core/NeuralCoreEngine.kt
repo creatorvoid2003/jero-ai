@@ -124,7 +124,11 @@ class NeuralCoreEngine(
             // the final exact ranking. If no bucket matches, preserve correctness
             // with the bounded-memory exact scan fallback.
             val candidateIds = vectorIndex.candidates(queryVector, limit = 2000)
-            if (candidateIds.isNotEmpty()) {
+            // A very small candidate set is a warning that the hash buckets may
+            // have missed useful neighbours. Fall back to exact paged scoring
+            // rather than returning an under-filled or misleading result list.
+            val minimumCandidateCount = minOf(resultLimit * 4, vectorIndex.indexedCount())
+            if (candidateIds.isNotEmpty() && candidateIds.size >= minimumCandidateCount) {
                 candidateIds.forEach { id ->
                     database.get(id)?.let { node ->
                         val vector = node.embedding
