@@ -115,6 +115,11 @@ class NeuralCoreDatabaseTest {
 
             assertEquals(listOf(node.id), database.lexicalCandidates("Kampala").map { it.id })
             assertTrue(database.lexicalCandidates("science").any { it.id == node.id })
+
+            database.save(node.copy(title = "Updated robotics plan", content = "Build a small rover"))
+            assertTrue(database.lexicalCandidates("Kampala").isEmpty())
+            assertEquals(listOf(node.id), database.lexicalCandidates("robotics").map { it.id })
+
             assertTrue(database.deleteNode(node.id))
             assertTrue(database.lexicalCandidates("Kampala").isEmpty())
         } finally {
