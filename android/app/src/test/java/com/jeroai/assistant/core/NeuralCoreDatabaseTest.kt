@@ -5,6 +5,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,4 +56,40 @@ class NeuralCoreDatabaseTest {
             context.deleteDatabase("jero_neural_core.db")
         }
     }
+    @Test
+    fun keysetPagingVisitsEveryNodeAcrossSmallPages() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("jero_neural_core.db")
+        val database = NeuralCoreDatabase(context)
+        try {
+            repeat(7) { index ->
+                val now = 1_000L + index
+                database.save(
+                    KnowledgeNode(
+                        id = "page-$index",
+                        title = "Page $index",
+                        content = "Paging test node $index",
+                        kind = KnowledgeKind.FACT,
+                        tags = emptyList(),
+                        source = "test",
+                        confidence = 1f,
+                        createdAt = now,
+                        updatedAt = now,
+                        embedding = null
+                    )
+                )
+            }
+
+            val visited = mutableListOf<String>()
+            database.forEachNodePage(pageSize = 2) { visited.add(it.id) }
+
+            assertEquals(7, visited.size)
+            assertEquals(7, visited.distinct().size)
+            assertTrue(visited.containsAll((0..6).map { "page-$it" }))
+        } finally {
+            database.close()
+            context.deleteDatabase("jero_neural_core.db")
+        }
+    }
+
 }
