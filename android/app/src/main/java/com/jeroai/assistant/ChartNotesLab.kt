@@ -86,7 +86,20 @@ fun ChartNotesLab(context: Context) {
             Text("CHART OBSERVATION JOURNAL", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text("A manual chart-review worksheet. It records your observations, not an AI signal or trade recommendation.", color = Color.White, fontSize = 12.sp)
             OutlinedTextField(symbol, { symbol = it.take(24) }, label = { Text("Instrument") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(timeframe, { timeframe = it.take(12) }, label = { Text("Chart timeframe") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text("Chart timeframe", color = Color(0xFF9BAFC4), fontSize = 11.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("M1", "M5", "M15", "M30", "H1", "H4", "D1").chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { interval ->
+                            FilterChip(
+                                selected = timeframe == interval,
+                                onClick = { timeframe = interval },
+                                label = { Text(interval) }
+                            )
+                        }
+                    }
+                }
+            }
             Text("Observed direction", color = Color(0xFF9BAFC4), fontSize = 11.sp)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Uptrend", "Downtrend", "Range / unclear").forEach { value ->
