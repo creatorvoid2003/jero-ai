@@ -55,7 +55,7 @@ fun IndicatorLab(context: Context) {
         if (uri != null) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { parseCandles(context, uri) }
+                    runCatching { parseOhlcCandles(context, uri) }
                 }
                 result.onSuccess { rows ->
                     if (rows.size >= 15) {
