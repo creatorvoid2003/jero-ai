@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,6 +75,7 @@ fun IndicatorLab(context: Context) {
     var closes by remember { mutableStateOf<List<Double>>(emptyList()) }
     var timedCandles by remember { mutableStateOf<List<TimedOhlcCandle>>(emptyList()) }
     var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.H1) }
+    var selectedBarIndex by remember { mutableIntStateOf(-1) }
     var status by remember { mutableStateOf("Import a historical CSV with a 'close' column. Calculations run locally; no file is uploaded.") }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -147,7 +150,7 @@ fun IndicatorLab(context: Context) {
                 ChartTimeframe.entries.chunked(4).forEach { row ->
                     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { interval ->
-                            FilterChip(selected = selectedTimeframe == interval, onClick = { selectedTimeframe = interval }, label = { Text(interval.name) })
+                            FilterChip(selected = selectedTimeframe == interval, onClick = { selectedTimeframe = interval; selectedBarIndex = -1 }, label = { Text(interval.name) })
                         }
                     }
                 }
@@ -157,7 +160,14 @@ fun IndicatorLab(context: Context) {
                     val chartMinimum = visibleBars.minOf { it.low }
                     val chartMaximum = visibleBars.maxOf { it.high }
                     Text("OHLC CANDLE CHART — LAST ${visibleBars.size} BARS", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                    Canvas(
+                        Modifier.fillMaxWidth().height(190.dp).pointerInput(visibleBars.size) {
+                            detectTapGestures { tap ->
+                                val slotWidth = size.width.toFloat() / visibleBars.size.coerceAtLeast(1)
+                                selectedBarIndex = (tap.x / slotWidth).toInt().coerceIn(0, visibleBars.lastIndex)
+                            }
+                        }
+                    ) {
                         for (line in 1..3) {
                             val y = size.height * line / 4f
                             drawLine(Color(0xFF334155), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
@@ -165,6 +175,18 @@ fun IndicatorLab(context: Context) {
                         val paddedRange = (chartMaximum - chartMinimum).takeIf { it > 0.0 } ?: 1.0
                         val padding = paddedRange * 0.04
                         drawCandlestickSeries(visibleBars, chartMinimum - padding, chartMaximum + padding)
+                        if (selectedBarIndex in visibleBars.indices) {
+                            val slot = size.width / visibleBars.size
+                            val x = slot * (selectedBarIndex + 0.5f)
+                            drawLine(Color.White.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                        }
+                    }
+                    if (selectedBarIndex in visibleBars.indices) {
+                        val selected = visibleBars[selectedBarIndex]
+                        Text("SELECTED CANDLE • ${java.time.Instant.ofEpochSecond(selected.timestampSeconds)}", color = Color(0xFF48D7C1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Open ${selected.open}  High ${selected.high}  Low ${selected.low}  Close ${selected.close}" + (selected.volume?.let { "  Volume $it" } ?: ""), color = Color.White, fontSize = 11.sp)
+                    } else {
+                        Text("Tap a candle to inspect its timestamp and OHLC values.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
                     }
                     Text("Teal: close ≥ open • Coral: close < open", color = Color(0xFF9BAFC4), fontSize = 10.sp)
                 }
@@ -227,7 +249,7 @@ fun IndicatorLab(context: Context) {
                     }
                     Text(description, color = Color(0xFF9BAFC4), fontSize = 11.sp)
                 }
-                Button(onClick = { closes = emptyList(); candles = emptyList(); status = "Historical data cleared from this session." }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { closes = emptyList(); candles = emptyList(); timedCandles = emptyList(); selectedBarIndex = -1; status = "Historical data cleared from this session." }, modifier = Modifier.fillMaxWidth()) {
                     Text("CLEAR IMPORTED DATA")
                 }
             }
