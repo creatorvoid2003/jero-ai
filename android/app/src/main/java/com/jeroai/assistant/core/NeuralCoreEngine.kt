@@ -19,6 +19,13 @@ class NeuralCoreEngine(
 ) : AutoCloseable {
 
     private val database = NeuralCoreDatabase(context)
+    private val vectorIndex: VectorSearchIndex = RandomProjectionVectorIndex().also { index ->
+        index.rebuild(sequence {
+            database.forEachNodePage(pageSize = 256) { node ->
+                node.embedding?.let { yield(node.id to it) }
+            }
+        })
+    }
 
     fun remember(
         title: String,
@@ -49,6 +56,7 @@ class NeuralCoreEngine(
             embedding = vector
         )
         database.save(node)
+        vector?.let { vectorIndex.upsert(node.id, it) }
         return node
     }
 
@@ -59,8 +67,7 @@ class NeuralCoreEngine(
         val safeEmbedding = node.embedding?.takeIf { vector ->
             vector.isNotEmpty() && vector.all(Float::isFinite)
         }
-        database.save(
-            node.copy(
+        val normalized = node.copy(
                 title = node.title.trim(),
                 content = node.content.trim(),
                 tags = node.tags.map(String::trim).filter(String::isNotEmpty).distinct(),
@@ -69,12 +76,18 @@ class NeuralCoreEngine(
                 updatedAt = System.currentTimeMillis(),
                 embedding = safeEmbedding
             )
-        )
+        database.save(normalized)
+        if (safeEmbedding == null) vectorIndex.remove(node.id)
+        else vectorIndex.upsert(node.id, safeEmbedding)
     }
 
     fun get(id: String): KnowledgeNode? = database.get(id)
 
-    fun forget(id: String): Boolean = database.deleteNode(id)
+    fun forget(id: String): Boolean {
+        val deleted = database.deleteNode(id)
+        if (deleted) vectorIndex.remove(id)
+        return deleted
+    }
 
     /**
      * Uses cosine similarity when both stored and query embeddings are available.
@@ -106,17 +119,32 @@ class NeuralCoreEngine(
                 consider(node, lexicalScore(node, terms))
             }
         } else {
-            // Semantic ranking still scans stored vectors. Nodes with absent or
-            // incompatible vectors retain lexical fallback until an ANN index
-            // is introduced.
-            database.forEachNodePage(pageSize = 256) { node ->
-                val vector = node.embedding
-                val score = if (vector != null && queryVector.size == vector.size) {
-                    cosine(queryVector, vector)
-                } else {
-                    lexicalScore(node, terms)
+            // LSH narrows semantic candidates; cosine similarity provides
+            // the final exact ranking. If no bucket matches, preserve correctness
+            // with the bounded-memory exact scan fallback.
+            val candidateIds = vectorIndex.candidates(queryVector, limit = 2000)
+            if (candidateIds.isNotEmpty()) {
+                candidateIds.forEach { id ->
+                    database.get(id)?.let { node ->
+                        val vector = node.embedding
+                        val score = if (vector != null && queryVector.size == vector.size) {
+                            cosine(queryVector, vector)
+                        } else {
+                            lexicalScore(node, terms)
+                        }
+                        consider(node, score)
+                    }
                 }
-                consider(node, score)
+            } else {
+                database.forEachNodePage(pageSize = 256) { node ->
+                    val vector = node.embedding
+                    val score = if (vector != null && queryVector.size == vector.size) {
+                        cosine(queryVector, vector)
+                    } else {
+                        lexicalScore(node, terms)
+                    }
+                    consider(node, score)
+                }
             }
         }
         return best.toList().sortedByDescending { it.score }
