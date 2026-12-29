@@ -157,6 +157,22 @@ class VectorSearchIndexTest {
         assertEquals(one, repeated)
     }
 
+
+    @Test
+    fun invalidReplacementDoesNotErasePreviouslyIndexedVector() {
+        val index = RandomProjectionVectorIndex()
+        val valid = floatArrayOf(1f, 0f, 0f)
+        index.upsert("stable", valid)
+
+        index.upsert("stable", floatArrayOf(Float.NaN, 0f, 0f))
+        assertTrue(index.candidates(valid).contains("stable"))
+        assertEquals(1, index.indexedCount())
+
+        index.upsert("stable", floatArrayOf())
+        assertTrue(index.candidates(valid).contains("stable"))
+        assertEquals(1, index.indexedCount())
+    }
+
     @Test
     fun indexSeparatesDimensionsAndReturnsSelfAcrossDimensions() {
         val index = RandomProjectionVectorIndex()
