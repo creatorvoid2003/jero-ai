@@ -37,6 +37,14 @@ class JeroAiCoreTest {
         assertTrue(memory.recent().isEmpty())
     }
 
+    @Test fun memoryRemainsWithinConfiguredCapacity() {
+        val memory = BoundedAiMemoryStore(4)
+        repeat(6) { memory.append(AiTurn(AiTurnRole.USER, "Question $it")) }
+        assertEquals(4, memory.recent().size)
+        assertEquals("Question 2", memory.recent().first().content)
+        assertEquals("Question 5", memory.recent().last().content)
+    }
+
     @Test fun handlesModelFailureAndEmptyOutput() {
         assertTrue(JeroAiCore(AiModelAdapter { throw IllegalStateException() }).ask("Explain spread") is AiCoreResult.Rejected)
         assertTrue(JeroAiCore(AiModelAdapter { " " }).ask("Explain spread") is AiCoreResult.Rejected)
