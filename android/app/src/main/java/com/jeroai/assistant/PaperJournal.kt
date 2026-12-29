@@ -72,3 +72,23 @@ internal fun summarizePaperJournal(records: List<PaperTradeRecord>): PaperJourna
         maxDrawdownR = drawdown
     )
 }
+
+
+/** Builds a portable CSV snapshot of validated simulated journal records. */
+internal fun paperJournalCsv(records: List<PaperTradeRecord>): String {
+    require(records.all(::validatePaperTradeRecord)) { "Journal contains an invalid record" }
+    fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+    val header = "recorded_at_utc,symbol,direction,setup,outcome,result_r"
+    val rows = records.sortedBy { it.recordedAtEpochMillis }.map { record ->
+        val timestamp = java.time.Instant.ofEpochMilli(record.recordedAtEpochMillis).toString()
+        listOf(
+            cell(timestamp),
+            cell(record.symbol),
+            cell(record.direction),
+            cell(record.setup),
+            cell(record.outcome.name),
+            String.format(java.util.Locale.US, "%.2f", record.resultR)
+        ).joinToString(",")
+    }
+    return (listOf(header) + rows).joinToString("\n")
+}
