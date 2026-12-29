@@ -92,4 +92,35 @@ class NeuralCoreDatabaseTest {
         }
     }
 
+    @Test
+    fun fullTextIndexFindsAndRemovesMatchingMemory() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("jero_neural_core.db")
+        val database = NeuralCoreDatabase(context)
+        try {
+            val now = System.currentTimeMillis()
+            val node = KnowledgeNode(
+                id = "fts-kampala",
+                title = "Kampala learning plan",
+                content = "Remember the science project notes",
+                kind = KnowledgeKind.FACT,
+                tags = listOf("school"),
+                source = "test",
+                confidence = 1f,
+                createdAt = now,
+                updatedAt = now,
+                embedding = null
+            )
+            database.save(node)
+
+            assertEquals(listOf(node.id), database.lexicalCandidates("Kampala").map { it.id })
+            assertTrue(database.lexicalCandidates("science").any { it.id == node.id })
+            assertTrue(database.deleteNode(node.id))
+            assertTrue(database.lexicalCandidates("Kampala").isEmpty())
+        } finally {
+            database.close()
+            context.deleteDatabase("jero_neural_core.db")
+        }
+    }
+
 }
