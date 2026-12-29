@@ -19,7 +19,7 @@ The project uses Gradle, Android Gradle Plugin, Kotlin and Java 17. Open the `an
 
 ## Current status
 
-The Neural Core foundation has a persistent SQLite knowledge-node store, optional embedding storage, an indexed SQLite inverted-token lexical search table, bounded keyset paging, feedback recording, and explicit model-provider interfaces. Semantic retrieval now uses a local multi-table random-hyperplane locality-sensitive hashing (LSH) index to generate candidates, then reranks them with cosine similarity. The in-memory LSH index is rebuilt from saved embeddings at engine startup and updated when nodes are inserted, changed or deleted; exact paged search remains the fallback when no bucket candidates are found. This is an approximate candidate index, not a guarantee of exact nearest-neighbour recall or a distributed vector service. The app includes a panel to add and search stored knowledge.
+The Neural Core foundation has a persistent SQLite knowledge-node store, optional embedding storage, an indexed SQLite inverted-token lexical search table, bounded keyset paging, feedback recording, and explicit model-provider interfaces. Semantic retrieval now uses a local multi-table random-hyperplane locality-sensitive hashing (LSH) index to generate candidates, then reranks them with cosine similarity. The in-memory LSH index is rebuilt from saved embeddings at engine startup and updated when nodes are inserted, changed or deleted. Candidate lookup probes each table's exact bucket and all one-bit neighbouring buckets, then cosine-reranks the candidates. Exact paged search is used when the candidate set is empty or below a low-coverage threshold. A deterministic test measures Recall@10 against exact cosine ranking on a seeded corpus; the threshold is a regression guard, not a universal quality guarantee. LSH remains approximate, and representative Recall@K/latency benchmarks across real embedding models and corpus sizes are still required. This is not a distributed vector service. The app includes a panel to add and search stored knowledge.
 
 The core is not yet a trained foundation model and does not autonomously learn model weights. A language-model provider and embedding model must be connected before semantic vector search or generated reasoning is active. The Android build must pass and the app must be tested on a physical device before release.
 
@@ -38,7 +38,7 @@ The first target device has limited physical RAM, so offline model selection wil
 ## Roadmap
 
 1. Verify the Neural Core foundation, including database migration and indexed recall.
-2. Add an approximate-nearest-neighbour vector index for semantic retrieval at scale.
+2. Benchmark and tune approximate-nearest-neighbour retrieval (Recall@K, latency and memory) across embedding dimensions and corpus sizes.
 3. Connect a language model for reasoning and planning.
 4. Integrate the core with the floating assistant and memory interface.
 5. Add document ingestion, voice and feedback evaluation.
