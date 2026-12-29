@@ -54,4 +54,21 @@ class VectorSearchIndexTest {
         assertFalse(index.candidates(floatArrayOf(1f, 0f)).contains("three-d"))
         assertTrue(index.candidates(floatArrayOf(Float.NaN, 0f)).isEmpty())
     }
+
+    @Test
+    fun nearbyVectorsShareCandidatesForSmallAngularDifference() {
+        val index = RandomProjectionVectorIndex()
+        val query = floatArrayOf(1f, 0f, 0f, 0f)
+        val angle = Math.toRadians(5.0)
+        val nearby = floatArrayOf(
+            kotlin.math.cos(angle).toFloat(),
+            kotlin.math.sin(angle).toFloat(),
+            0f,
+            0f
+        )
+        index.upsert("nearby", nearby)
+        index.upsert("orthogonal", floatArrayOf(0f, 0f, 1f, 0f))
+
+        assertTrue(index.candidates(query).contains("nearby"))
+    }
 }
