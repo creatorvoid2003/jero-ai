@@ -157,6 +157,39 @@ class VectorSearchIndexTest {
         assertEquals(one, repeated)
     }
 
+    @Test
+    fun indexSeparatesDimensionsAndReturnsSelfAcrossDimensions() {
+        val index = RandomProjectionVectorIndex()
+        val random = java.util.Random(881204L)
+        val dimensions = listOf(8, 16, 32, 64)
+
+        dimensions.forEachIndexed { dimensionIndex, dimension ->
+            repeat(40) { item ->
+                val vector = FloatArray(dimension) {
+                    random.nextGaussian().toFloat()
+                }
+                index.upsert("d${dimensionIndex}-${item}", vector)
+            }
+        }
+
+        dimensions.forEachIndexed { dimensionIndex, dimension ->
+            val queryId = "d${dimensionIndex}-17"
+            val query = FloatArray(dimension) { indexValue ->
+                // Deterministic query with a strong match to the stored vector.
+                random.nextGaussian().toFloat() + indexValue * 0.0001f
+            }
+            val stored = FloatArray(dimension) { query[it] }
+            index.upsert(queryId, stored)
+
+            val candidates = index.candidates(stored, limit = 200)
+            assertTrue("Missing self-match for dimension $dimension", queryId in candidates)
+            assertTrue(
+                "Cross-dimension candidate returned for dimension $dimension",
+                candidates.all { it.startsWith("d${dimensionIndex}-") }
+            )
+        }
+    }
+
     private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
         var dot = 0.0
         var leftNorm = 0.0
