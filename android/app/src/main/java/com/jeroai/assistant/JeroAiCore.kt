@@ -31,8 +31,8 @@ class BoundedAiMemoryStore(private val capacity: Int = 24) : AiMemoryStore {
 
     @Synchronized
     override fun recent(limit: Int): List<AiTurn> {
-        require(limit in 1..capacity)
-        return turns.takeLast(limit)
+        require(limit >= 1)
+        return turns.takeLast(minOf(limit, capacity))
     }
 
     @Synchronized
