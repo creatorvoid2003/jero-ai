@@ -90,24 +90,37 @@ internal class RandomProjectionVectorIndex(
     @Synchronized
     override fun indexedCount(): Int = nodeBuckets.size
 
-    private fun signatures(vector: FloatArray): List<Long> =
-        (0 until tableCount).map { table ->
+    // Hyperplanes are generated once per embedding dimension. Reusing them
+    // avoids constructing tableCount * bitsPerTable Random instances for every
+    // insert and query while keeping signatures deterministic across restarts.
+    private val projectionCache = HashMap<Int, Array<Array<FloatArray>>>()
+
+    private fun signatures(vector: FloatArray): List<Long> {
+        val projections = projectionCache.getOrPut(vector.size) {
+            Array(tableCount) { table ->
+                Array(bitsPerTable) { bit ->
+                    val random = Random(
+                        0x4A45524F4C53484CL xor
+                            (vector.size.toLong() shl 32) xor
+                            (table.toLong() shl 16) xor bit.toLong()
+                    )
+                    FloatArray(vector.size) {
+                        (random.nextDouble() * 2.0 - 1.0).toFloat()
+                    }
+                }
+            }
+        }
+        return (0 until tableCount).map { table ->
             var signature = 0L
             for (bit in 0 until bitsPerTable) {
-                val random = Random(
-                    0x4A45524F4C53484CL xor
-                        (vector.size.toLong() shl 32) xor
-                        (table.toLong() shl 16) xor bit.toLong()
-                )
+                val weights = projections[table][bit]
                 var dot = 0.0
-                for (value in vector) {
-                    // Box-Muller is unnecessary here; a stable symmetric projection
-                    // is sufficient for the sign-based LSH hyperplane.
-                    val weight = random.nextDouble() * 2.0 - 1.0
-                    dot += value.toDouble() * weight
+                for (index in vector.indices) {
+                    dot += vector[index].toDouble() * weights[index].toDouble()
                 }
                 if (dot >= 0.0) signature = signature or (1L shl bit)
             }
             signature
         }
+    }
 }
