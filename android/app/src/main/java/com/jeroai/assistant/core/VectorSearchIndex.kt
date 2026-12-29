@@ -1,5 +1,6 @@
 package com.jeroai.assistant.core
 
+import java.util.PriorityQueue
 import java.util.Random
 
 /**
@@ -83,13 +84,28 @@ internal class RandomProjectionVectorIndex(
                 countBucket(signature xor (1L shl bit))
             }
         }
-        // Prefer IDs supported by more independent table/bucket probes.
+        // Keep only the requested best candidates while collecting votes.
+        // This avoids sorting a potentially large bucket union when the caller
+        // needs only a small reranking window.
+        data class CandidateVote(val id: String, val votes: Int)
+        val candidateLimit = limit.coerceAtMost(10000)
+        val best = PriorityQueue<CandidateVote>(
+            compareBy<CandidateVote> { it.votes }.thenByDescending { it.id }
+        )
+        votes.forEach { (id, count) ->
+            val candidate = CandidateVote(id, count)
+            if (best.size < candidateLimit) {
+                best.add(candidate)
+            } else if (best.comparator().compare(candidate, best.peek()) > 0) {
+                best.poll()
+                best.add(candidate)
+            }
+        }
         // Stable ID tie-breaking makes capped results reproducible regardless
         // of insertion order or hash-map iteration order.
-        return votes.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .take(limit.coerceAtMost(10000))
-            .map { it.key }
+        return best.toList()
+            .sortedWith(compareByDescending<CandidateVote> { it.votes }.thenBy { it.id })
+            .map { it.id }
     }
 
     @Synchronized
