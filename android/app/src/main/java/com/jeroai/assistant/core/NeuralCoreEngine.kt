@@ -20,11 +20,12 @@ class NeuralCoreEngine(
 
     private val database = NeuralCoreDatabase(context)
     private val vectorIndex: VectorSearchIndex = RandomProjectionVectorIndex().also { index ->
-        val storedVectors = ArrayList<Pair<String, FloatArray>>()
+        // Rebuild incrementally from bounded database pages without retaining a
+        // second full copy of every stored embedding in memory.
+        index.clear()
         database.forEachNodePage(pageSize = 256) { node ->
-            node.embedding?.let { storedVectors.add(node.id to it) }
+            node.embedding?.let { index.upsert(node.id, it) }
         }
-        index.rebuild(storedVectors.asSequence())
     }
 
     fun remember(
