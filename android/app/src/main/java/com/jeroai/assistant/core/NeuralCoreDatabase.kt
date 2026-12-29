@@ -86,6 +86,51 @@ internal class NeuralCoreDatabase(context: Context) :
         return result
     }
 
+    /**
+     * Visits every node in bounded keyset pages. Memory use stays proportional to
+     * pageSize rather than total database size, and the (updated_at, id) cursor
+     * gives deterministic ordering without OFFSET scans.
+     */
+    @Synchronized
+    fun forEachNodePage(pageSize: Int = 256, visit: (KnowledgeNode) -> Unit) {
+        val safePageSize = pageSize.coerceIn(1, 1000)
+        var lastUpdated: Long? = null
+        var lastId: String? = null
+
+        while (true) {
+            val selection: String?
+            val args: Array<String>?
+            if (lastUpdated == null || lastId == null) {
+                selection = null
+                args = null
+            } else {
+                selection = "updated_at < ? OR (updated_at = ? AND id < ?)"
+                args = arrayOf(lastUpdated.toString(), lastUpdated.toString(), lastId)
+            }
+
+            var pageCount = 0
+            readableDatabase.query(
+                "knowledge_nodes",
+                null,
+                selection,
+                args,
+                null,
+                null,
+                "updated_at DESC, id DESC",
+                safePageSize.toString()
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val node = cursor.toNode()
+                    lastUpdated = node.updatedAt
+                    lastId = node.id
+                    visit(node)
+                    pageCount++
+                }
+            }
+            if (pageCount < safePageSize) break
+        }
+    }
+
     @Synchronized
     fun deleteNode(id: String): Boolean =
         writableDatabase.delete("knowledge_nodes", "id = ?", arrayOf(id)) > 0
