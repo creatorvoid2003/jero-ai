@@ -20,11 +20,11 @@ class NeuralCoreEngine(
 
     private val database = NeuralCoreDatabase(context)
     private val vectorIndex: VectorSearchIndex = RandomProjectionVectorIndex().also { index ->
-        index.rebuild(sequence {
-            database.forEachNodePage(pageSize = 256) { node ->
-                node.embedding?.let { yield(node.id to it) }
-            }
-        })
+        val storedVectors = ArrayList<Pair<String, FloatArray>>()
+        database.forEachNodePage(pageSize = 256) { node ->
+            node.embedding?.let { storedVectors.add(node.id to it) }
+        }
+        index.rebuild(storedVectors.asSequence())
     }
 
     fun remember(
