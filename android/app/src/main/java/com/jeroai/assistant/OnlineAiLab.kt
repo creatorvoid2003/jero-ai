@@ -111,15 +111,15 @@ fun OnlineAiLab(context: Context) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val aiCore = androidx.compose.runtime.remember(savedEndpoint) {
         JeroAiCore(AiModelAdapter { input ->
-            val conversationContext = input.conversation.takeLast(8).joinToString("\\n") {
+            val conversationContext = input.conversation.takeLast(8).joinToString("\n") {
                 (if (it.role == AiTurnRole.USER) "Learner" else "JERO") + ": " + it.content
             }
-            val verifiedContext = input.context.verifiedFacts.joinToString("\\n")
+            val verifiedContext = input.context.verifiedFacts.joinToString("\n")
             val composedPrompt = buildString {
                 append(input.systemInstruction)
-                if (conversationContext.isNotBlank()) append("\\nRecent conversation (context only):\\n").append(conversationContext)
-                if (verifiedContext.isNotBlank()) append("\\nVerified learning facts:\\n").append(verifiedContext)
-                append("\\nLearner question:\\n").append(input.userMessage)
+                if (conversationContext.isNotBlank()) append("\nRecent conversation (context only):\n").append(conversationContext)
+                if (verifiedContext.isNotBlank()) append("\nVerified learning facts:\n").append(verifiedContext)
+                append("\nLearner question:\n").append(input.userMessage)
             }
             JeroOnlineAi.ask(savedEndpoint, composedPrompt)
         })
