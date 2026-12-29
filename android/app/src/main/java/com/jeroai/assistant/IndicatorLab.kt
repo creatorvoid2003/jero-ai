@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -49,6 +50,8 @@ private fun DrawScope.drawIndicatorSeries(values: List<Double?>, minimum: Double
 fun IndicatorLab(context: Context) {
     var candles by remember { mutableStateOf<List<OhlcCandle>>(emptyList()) }
     var closes by remember { mutableStateOf<List<Double>>(emptyList()) }
+    var timedCandles by remember { mutableStateOf<List<TimedOhlcCandle>>(emptyList()) }
+    var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.H1) }
     var status by remember { mutableStateOf("Import a historical CSV with a 'close' column. Calculations run locally; no file is uploaded.") }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -67,6 +70,29 @@ fun IndicatorLab(context: Context) {
             }
         }
     }
+    val timedPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?.let(::parseTimedOhlcCsv) ?: emptyList()
+                    }
+                }
+                result.onSuccess { rows ->
+                    if (rows.size >= 2) {
+                        timedCandles = rows
+                        selectedTimeframe = ChartTimeframe.H1
+                        status = "Loaded ${rows.size} timestamped OHLC candles. Choose a timeframe to aggregate locally."
+                    } else {
+                        timedCandles = emptyList()
+                        status = "Timestamped CSV needs timestamp, open, high, low and close columns with ordered valid rows."
+                    }
+                }.onFailure { status = "Could not read timestamped OHLC CSV." }
+            }
+        }
+    }
+    val aggregatedBars = aggregateCandles(timedCandles, selectedTimeframe)
     val sma20 = simpleMovingAverage(closes, 20)
     val sma50 = simpleMovingAverage(closes, 50)
     val rsi14 = relativeStrengthIndex(closes, 14)
@@ -91,6 +117,23 @@ fun IndicatorLab(context: Context) {
             Text("Calculate EMA, SMA, RSI, MACD, ATR and confirmed swing points from imported historical OHLC data. These are descriptive learning tools, not forecasts or trade signals.", color = Color.White, fontSize = 12.sp)
             Button(onClick = { picker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("IMPORT HISTORICAL CLOSE DATA")
+            }
+            Button(onClick = { timedPicker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) }, modifier = Modifier.fillMaxWidth()) {
+                Text("IMPORT TIMESTAMPED OHLC FOR TIMEFRAMES")
+            }
+            if (timedCandles.isNotEmpty()) {
+                Text("AGGREGATED CHART TIMEFRAME", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                ChartTimeframe.entries.chunked(4).forEach { row ->
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { interval ->
+                            FilterChip(selected = selectedTimeframe == interval, onClick = { selectedTimeframe = interval }, label = { Text(interval.name) })
+                        }
+                    }
+                }
+                Text("${timedCandles.size} source candles → ${aggregatedBars.size} ${selectedTimeframe.name} bars", color = Color(0xFF48D7C1), fontSize = 12.sp)
+                aggregatedBars.takeLast(8).forEach { bar ->
+                    Text("${java.time.Instant.ofEpochSecond(bar.timestampSeconds)}  O ${bar.open}  H ${bar.high}  L ${bar.low}  C ${bar.close}", color = Color.White, fontSize = 10.sp)
+                }
             }
             Text(status, color = Color(0xFF9BAFC4), fontSize = 11.sp)
             if (closes.isNotEmpty()) {
