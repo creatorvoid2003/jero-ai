@@ -103,14 +103,6 @@ internal class NeuralCoreDatabase(context: Context) :
             )
             if (updated == 0) {
                 db.insertOrThrow("knowledge_nodes", null, values)
-            } else {
-                // Reinsert the exact current row explicitly; the transaction keeps
-                // the base table and search index atomic.
-                db.execSQL(
-                    """INSERT INTO knowledge_nodes_fts(node_id, title, content, tags)
-                        SELECT id, title, content, tags FROM knowledge_nodes WHERE id = ?""",
-                    arrayOf(node.id)
-                )
             }
             db.setTransactionSuccessful()
         } finally {
