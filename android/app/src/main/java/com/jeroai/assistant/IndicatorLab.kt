@@ -199,6 +199,22 @@ fun IndicatorLab(context: Context) {
                             drawLine(Color.White.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1.dp.toPx())
                         }
                     }
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("High ${String.format(java.util.Locale.US, "%.5f", chartMaximum)}", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+                        Text("Low ${String.format(java.util.Locale.US, "%.5f", chartMinimum)}", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+                    }
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val timeFormatter = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")
+                            .withZone(java.time.ZoneOffset.UTC)
+                        Text(timeFormatter.format(java.time.Instant.ofEpochSecond(visibleBars.first().timestampSeconds)) + " UTC", color = Color(0xFF9BAFC4), fontSize = 9.sp)
+                        Text(timeFormatter.format(java.time.Instant.ofEpochSecond(visibleBars.last().timestampSeconds)) + " UTC", color = Color(0xFF9BAFC4), fontSize = 9.sp)
+                    }
                     if (selectedBarIndex in visibleBars.indices) {
                         val selected = visibleBars[selectedBarIndex]
                         Text("SELECTED CANDLE • ${java.time.Instant.ofEpochSecond(selected.timestampSeconds)}", color = Color(0xFF48D7C1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
