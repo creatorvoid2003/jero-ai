@@ -173,7 +173,7 @@ internal class NeuralCoreDatabase(context: Context) :
             .distinct()
         if (terms.isEmpty()) return emptyList()
         // FTS4 MATCH receives quoted tokens only; raw user syntax is never passed through.
-        val match = terms.joinToString(" OR ") { "\\"$it\\"" }
+        val match = terms.joinToString(" OR ") { "\"$it\"" }
         val result = ArrayList<KnowledgeNode>()
         readableDatabase.rawQuery(
             """SELECT n.* FROM knowledge_nodes n
