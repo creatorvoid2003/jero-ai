@@ -71,4 +71,43 @@ class VectorSearchIndexTest {
 
         assertTrue(index.candidates(query).contains("nearby"))
     }
+
+    @Test
+    fun approximateCandidatesMeasureRecallAgainstExactCosineTopK() {
+        val index = RandomProjectionVectorIndex()
+        val random = java.util.Random(7319L)
+        val corpus = (0 until 240).associate { id ->
+            id.toString() to FloatArray(32) {
+                random.nextGaussian().toFloat()
+            }
+        }
+        corpus.forEach { (id, vector) -> index.upsert(id, vector) }
+
+        val query = corpus.getValue("17").copyOf()
+        val exactTopK = corpus.entries
+            .map { (id, vector) -> id to cosineForTest(query, vector) }
+            .sortedByDescending { it.second }
+            .take(10)
+            .map { it.first }
+        val candidates = index.candidates(query, limit = 2000).toSet()
+        val recallAt10 = exactTopK.count { it in candidates }.toDouble() / exactTopK.size
+
+        // The query's own vector must be present; a lower threshold leaves
+        // room to measure approximate-index misses without claiming exactness.
+        assertTrue("Recall@10 was $recallAt10", recallAt10 >= 0.5)
+        assertTrue(candidates.contains("17"))
+    }
+
+    private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
+        var dot = 0.0
+        var leftNorm = 0.0
+        var rightNorm = 0.0
+        for (i in left.indices) {
+            dot += left[i].toDouble() * right[i].toDouble()
+            leftNorm += left[i].toDouble() * left[i].toDouble()
+            rightNorm += right[i].toDouble() * right[i].toDouble()
+        }
+        return dot / (kotlin.math.sqrt(leftNorm) * kotlin.math.sqrt(rightNorm))
+    }
+
 }
