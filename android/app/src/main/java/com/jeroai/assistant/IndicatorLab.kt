@@ -47,6 +47,7 @@ private fun DrawScope.drawIndicatorSeries(values: List<Double?>, minimum: Double
 
 @Composable
 fun IndicatorLab(context: Context) {
+    var candles by remember { mutableStateOf<List<OhlcCandle>>(emptyList()) }
     var closes by remember { mutableStateOf<List<Double>>(emptyList()) }
     var status by remember { mutableStateOf("Import a historical CSV with a 'close' column. Calculations run locally; no file is uploaded.") }
     val scope = rememberCoroutineScope()
@@ -54,12 +55,13 @@ fun IndicatorLab(context: Context) {
         if (uri != null) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { parseCandles(context, uri).map { it.close } }
+                    runCatching { parseCandles(context, uri) }
                 }
-                result.onSuccess { values ->
-                    if (values.size >= 15) {
-                        closes = values
-                        status = "Loaded ${values.size} historical closing prices from your selected file."
+                result.onSuccess { rows ->
+                    if (rows.size >= 15) {
+                        candles = rows
+                        closes = rows.map { it.close }
+                        status = "Loaded ${rows.size} historical OHLC candles from your selected file."
                     } else status = "Not enough valid close prices. Import at least 15 numeric rows."
                 }.onFailure { status = "Could not read this CSV. Check the close column and file format." }
             }
@@ -68,6 +70,15 @@ fun IndicatorLab(context: Context) {
     val sma20 = simpleMovingAverage(closes, 20)
     val sma50 = simpleMovingAverage(closes, 50)
     val rsi14 = relativeStrengthIndex(closes, 14)
+    val ema50 = exponentialMovingAverage(closes, 50).lastOrNull()
+    val ema200 = exponentialMovingAverage(closes, 200).lastOrNull()
+    val macdValues = macd(closes)
+    val macdLine = macdValues.macd.lastOrNull()
+    val macdSignal = macdValues.signal.lastOrNull()
+    val macdHistogram = macdValues.histogram.lastOrNull()
+    val atr14 = averageTrueRange(candles, 14).lastOrNull()
+    val swingHigh = swingHighIndices(candles.map { it.high }).lastOrNull()?.let { candles[it].high }
+    val swingLow = swingLowIndices(candles.map { it.low }).lastOrNull()?.let { candles[it].low }
     val chartWindow = closes.takeLast(100)
     val chartOffset = closes.size - chartWindow.size
     val sma20Series = chartWindow.indices.map { simpleMovingAverage(closes.take(chartOffset + it + 1), 20) }
@@ -77,7 +88,7 @@ fun IndicatorLab(context: Context) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122033)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("INDICATOR WORKSPACE", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("Calculate simple moving averages and RSI from a historical CSV. These are descriptive indicators, not forecasts or trade signals.", color = Color.White, fontSize = 12.sp)
+            Text("Calculate EMA, SMA, RSI, MACD, ATR and confirmed swing points from imported historical OHLC data. These are descriptive learning tools, not forecasts or trade signals.", color = Color.White, fontSize = 12.sp)
             Button(onClick = { picker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("IMPORT HISTORICAL CLOSE DATA")
             }
@@ -87,7 +98,15 @@ fun IndicatorLab(context: Context) {
                 IndicatorRow("Latest close", closes.last().toString())
                 IndicatorRow("SMA 20", sma20?.toString() ?: "Need 20 rows")
                 IndicatorRow("SMA 50", sma50?.toString() ?: "Need 50 rows")
+                IndicatorRow("EMA 50", ema50?.toString() ?: "Need 50 rows")
+                IndicatorRow("EMA 200", ema200?.toString() ?: "Need 200 rows")
                 IndicatorRow("RSI 14", rsi14?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "Need 15 rows")
+                IndicatorRow("MACD 12/26/9", macdLine?.let { String.format(java.util.Locale.US, "%.6f", it) } ?: "Need 26 rows")
+                IndicatorRow("MACD signal", macdSignal?.let { String.format(java.util.Locale.US, "%.6f", it) } ?: "Need 34 rows")
+                IndicatorRow("MACD histogram", macdHistogram?.let { String.format(java.util.Locale.US, "%.6f", it) } ?: "Need 34 rows")
+                IndicatorRow("ATR 14", atr14?.let { String.format(java.util.Locale.US, "%.6f", it) } ?: "Need 14 candles")
+                IndicatorRow("Latest confirmed swing high", swingHigh?.toString() ?: "Not enough candles")
+                IndicatorRow("Latest confirmed swing low", swingLow?.toString() ?: "Not enough candles")
                 val priceValues = chartWindow + sma20Series.filterNotNull() + sma50Series.filterNotNull()
                 val priceMin = priceValues.minOrNull() ?: 0.0
                 val priceMax = priceValues.maxOrNull() ?: 1.0
@@ -128,11 +147,11 @@ fun IndicatorLab(context: Context) {
                     }
                     Text(description, color = Color(0xFF9BAFC4), fontSize = 11.sp)
                 }
-                Button(onClick = { closes = emptyList(); status = "Historical data cleared from this session." }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { closes = emptyList(); candles = emptyList(); status = "Historical data cleared from this session." }, modifier = Modifier.fillMaxWidth()) {
                     Text("CLEAR IMPORTED DATA")
                 }
             }
-            Text("This workspace uses only the close values you import. It has no live feed, does not know the chart timeframe, and does not include volume or spread.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+            Text("This workspace uses only the OHLC candles you import. It has no live feed or timeframe metadata and does not include volume or spread. Swing points appear only after the required candles to their right have closed.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
         }
     }
 }
