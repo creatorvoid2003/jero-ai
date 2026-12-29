@@ -90,12 +90,21 @@ internal class NeuralCoreDatabase(context: Context) :
             if (node.embedding == null) putNull("embedding")
             else put("embedding", encodeVector(node.embedding))
         }
-        // REPLACE may bypass SQLite delete triggers; clear the indexed row
-        // explicitly so repeated saves cannot leave duplicate FTS entries.
-        writableDatabase.delete("knowledge_nodes_fts", "node_id = ?", arrayOf(node.id))
-        writableDatabase.insertWithOnConflict(
-            "knowledge_nodes", null, values, SQLiteDatabase.CONFLICT_REPLACE
-        )
+        // Use a real UPDATE for existing rows so the FTS update trigger runs
+        // reliably; REPLACE can bypass delete-trigger behavior on SQLite.
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val updated = db.update(
+                "knowledge_nodes", values, "id = ?", arrayOf(node.id)
+            )
+            if (updated == 0) {
+                db.insertOrThrow("knowledge_nodes", null, values)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     @Synchronized
