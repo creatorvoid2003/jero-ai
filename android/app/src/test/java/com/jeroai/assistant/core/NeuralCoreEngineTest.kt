@@ -153,6 +153,35 @@ class NeuralCoreEngineTest {
         }
     }
 
+
+    @Test
+    fun semanticIndexRebuildsFromPersistedEmbeddingsAfterEngineRestart() {
+        engine.close()
+        val context = RuntimeEnvironment.getApplication()
+        val provider = object : EmbeddingProvider {
+            override fun embed(text: String): FloatArray? = when {
+                text == "restart query" -> floatArrayOf(1f, 0f, 0f)
+                text.startsWith("Persistent") -> floatArrayOf(1f, 0f, 0f)
+                text.startsWith("Unrelated") -> floatArrayOf(0f, 1f, 0f)
+                else -> null
+            }
+        }
+
+        engine = NeuralCoreEngine(context, embeddingProvider = provider)
+        val saved = engine.remember("Persistent memory", "Survives an engine restart.")
+        engine.remember("Unrelated memory", "A different semantic direction.")
+        engine.close()
+
+        // A new engine instance must reconstruct its in-memory LSH index from
+        // the embedding blobs persisted in the SQLite source of truth.
+        engine = NeuralCoreEngine(context, embeddingProvider = provider)
+        val results = engine.recall("restart query")
+
+        assertEquals(saved.id, results.first().node.id)
+        assertEquals(1f, results.first().score, 0.0001f)
+        assertEquals(2L, engine.status().vectorNodeCount)
+    }
+
     @Test
     fun answerPassesRetrievedMemoryToReasoningProvider() {
         var receivedContext: List<RetrievedNode> = emptyList()
