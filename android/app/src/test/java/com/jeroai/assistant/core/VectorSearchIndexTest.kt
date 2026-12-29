@@ -121,6 +121,23 @@ class VectorSearchIndexTest {
         assertTrue(candidates.size < corpus.size)
     }
 
+    @Test
+    fun candidateSetRemainsBoundedAsCorpusGrowsTo4096Nodes() {
+        val index = RandomProjectionVectorIndex()
+        val random = java.util.Random(409612L)
+        val corpus = (0 until 4096).associate { id ->
+            id.toString() to FloatArray(32) { random.nextGaussian().toFloat() }
+        }
+        corpus.forEach { (id, vector) -> index.upsert(id, vector) }
+
+        val query = corpus.getValue("2048").copyOf()
+        val candidates = index.candidates(query, limit = 2000).toSet()
+
+        assertTrue(candidates.contains("2048"))
+        assertTrue("Candidate set unexpectedly large: ${candidates.size}", candidates.size < corpus.size)
+        assertTrue("Candidate cap was not respected", candidates.size <= 2000)
+    }
+
     private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
         var dot = 0.0
         var leftNorm = 0.0
