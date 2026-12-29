@@ -17,7 +17,7 @@ class JeroAiCoreTest {
     @Test fun rejectsEmptyAndOversizedPromptsWithoutCallingModel() {
         var calls = 0
         val core = JeroAiCore(AiModelAdapter { calls++; "A safe explanation." })
-        assertTrue(core.ask(" "). isRejected())
+        assertTrue(core.ask(" ").isRejected())
         assertTrue(core.ask("x".repeat(4_001)).isRejected())
         assertEquals(0, calls)
     }
