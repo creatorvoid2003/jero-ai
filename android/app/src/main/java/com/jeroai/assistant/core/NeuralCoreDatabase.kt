@@ -165,7 +165,7 @@ internal class NeuralCoreDatabase(context: Context) :
     @Synchronized
     fun lexicalCandidates(query: String, limit: Int = 1000): List<KnowledgeNode> {
         val terms = query.lowercase()
-            .split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+            .split(Regex("[^\\p{L}\\p{N}]+"))
             .filter { it.length > 1 }
             .distinct()
         if (terms.isEmpty()) return emptyList()
