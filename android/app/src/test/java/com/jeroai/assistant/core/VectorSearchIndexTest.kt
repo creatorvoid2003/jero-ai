@@ -98,6 +98,29 @@ class VectorSearchIndexTest {
         assertTrue(candidates.contains("17"))
     }
 
+    @Test
+    fun recallRegressionGuardAtLargerCorpusSize() {
+        val index = RandomProjectionVectorIndex()
+        val random = java.util.Random(204812L)
+        val corpus = (0 until 1024).associate { id ->
+            id.toString() to FloatArray(32) { random.nextGaussian().toFloat() }
+        }
+        corpus.forEach { (id, vector) -> index.upsert(id, vector) }
+
+        val query = corpus.getValue("731").copyOf()
+        val exactTopK = corpus.entries
+            .map { (id, vector) -> id to cosineForTest(query, vector) }
+            .sortedByDescending { it.second }
+            .take(10)
+            .map { it.first }
+        val candidates = index.candidates(query, limit = 2000).toSet()
+        val recallAt10 = exactTopK.count { it in candidates }.toDouble() / exactTopK.size
+
+        assertTrue("Recall@10 at 1,024 nodes was $recallAt10", recallAt10 >= 0.3)
+        assertTrue(candidates.contains("731"))
+        assertTrue(candidates.size < corpus.size)
+    }
+
     private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
         var dot = 0.0
         var leftNorm = 0.0
