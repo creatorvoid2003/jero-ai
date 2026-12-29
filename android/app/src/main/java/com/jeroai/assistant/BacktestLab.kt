@@ -26,6 +26,38 @@ import java.util.Locale
 import kotlin.math.abs
 
 internal data class Candle(val close: Double)
+
+/** Reads OHLC rows for descriptive indicator calculations; no file leaves the device. */
+internal fun parseOhlcCandles(context: Context, uri: Uri): List<OhlcCandle> {
+    val rows = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+        val limited = mutableListOf<String>()
+        while (limited.size < 10001) {
+            val line = reader.readLine() ?: break
+            limited.add(line.take(4096))
+        }
+        limited
+    } ?: return emptyList()
+    if (rows.size < 2) return emptyList()
+    val header = rows.first().split(",").map { it.trim().lowercase() }
+    val openIndex = header.indexOf("open")
+    val highIndex = header.indexOf("high")
+    val lowIndex = header.indexOf("low")
+    val closeIndex = header.indexOf("close")
+    if (listOf(openIndex, highIndex, lowIndex, closeIndex).any { it < 0 }) return emptyList()
+
+    return rows.drop(1).mapNotNull { line ->
+        val columns = line.split(",")
+        val open = columns.getOrNull(openIndex)?.trim()?.toDoubleOrNull()
+        val high = columns.getOrNull(highIndex)?.trim()?.toDoubleOrNull()
+        val low = columns.getOrNull(lowIndex)?.trim()?.toDoubleOrNull()
+        val close = columns.getOrNull(closeIndex)?.trim()?.toDoubleOrNull()
+        if (open == null || high == null || low == null || close == null) return@mapNotNull null
+        if (!open.isFinite() || !high.isFinite() || !low.isFinite() || !close.isFinite() ||
+            low <= 0.0 || high < low || open !in low..high || close !in low..high) return@mapNotNull null
+        OhlcCandle(open, high, low, close)
+    }.take(10000)
+}
+
 internal data class BacktestSummary(
     val trades: Int,
     val wins: Int,
