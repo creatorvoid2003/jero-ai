@@ -19,7 +19,7 @@ The project uses Gradle, Android Gradle Plugin, Kotlin and Java 17. Open the `an
 
 ## Current status
 
-The Neural Core foundation now has a persistent SQLite knowledge-node store, optional embedding storage, cosine-similarity retrieval when an embedding provider is connected, lexical fallback retrieval, feedback recording, and explicit model-provider interfaces. The app includes a panel to add and search stored knowledge.
+The Neural Core foundation now has a persistent SQLite knowledge-node store, optional embedding storage, cosine-similarity retrieval when an embedding provider is connected, an FTS4-backed lexical index with insert/update/delete synchronization, bounded keyset paging, feedback recording, and explicit model-provider interfaces. The database upgrade path backfills the search index for memories created by the previous schema. The app includes a panel to add and search stored knowledge.
 
 The core is not yet a trained foundation model and does not autonomously learn model weights. A language-model provider and embedding model must be connected before semantic vector search or generated reasoning is active. The Android build must pass and the app must be tested on a physical device before release.
 
@@ -37,8 +37,8 @@ The first target device has limited physical RAM, so offline model selection wil
 
 ## Roadmap
 
-1. Build and verify the Neural Core foundation.
-2. Connect a real embedding provider and scalable vector index.
+1. Verify the Neural Core foundation, including database migration and indexed recall.
+2. Add an approximate-nearest-neighbour vector index for semantic retrieval at scale.
 3. Connect a language model for reasoning and planning.
 4. Integrate the core with the floating assistant and memory interface.
 5. Add document ingestion, voice and feedback evaluation.
