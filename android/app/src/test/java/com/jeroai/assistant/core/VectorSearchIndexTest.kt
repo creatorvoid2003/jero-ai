@@ -206,6 +206,52 @@ class VectorSearchIndexTest {
         }
     }
 
+
+    @Test
+    fun repeatedMutationsAndRebuildKeepIndexConsistent() {
+        val index = RandomProjectionVectorIndex()
+        val live = linkedMapOf<String, FloatArray>()
+
+        repeat(300) { step ->
+            val id = "node-${step % 37}"
+            when {
+                step % 11 == 0 -> {
+                    index.remove(id)
+                    live.remove(id)
+                }
+                step % 7 == 0 -> {
+                    // Invalid replacements must leave the last valid entry intact.
+                    index.upsert(id, floatArrayOf(Float.POSITIVE_INFINITY, 1f))
+                }
+                else -> {
+                    val vector = FloatArray(24) { position ->
+                        kotlin.math.sin((step + 1) * (position + 2) * 0.071).toFloat()
+                    }
+                    index.upsert(id, vector)
+                    live[id] = vector
+                }
+            }
+
+            assertEquals("Index count diverged at step $step", live.size, index.indexedCount())
+            live.forEach { (liveId, vector) ->
+                assertTrue(
+                    "Live node $liveId missing at step $step",
+                    index.candidates(vector, limit = 200).contains(liveId)
+                )
+            }
+        }
+
+        index.rebuild(live.asSequence())
+        assertEquals(live.size, index.indexedCount())
+        live.forEach { (id, vector) ->
+            assertTrue("Node $id missing after rebuild", index.candidates(vector, 200).contains(id))
+        }
+
+        index.clear()
+        assertEquals(0, index.indexedCount())
+        assertTrue(index.candidates(floatArrayOf(1f, 0f)).isEmpty())
+    }
+
     private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
         var dot = 0.0
         var leftNorm = 0.0
