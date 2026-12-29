@@ -92,22 +92,31 @@ class NeuralCoreEngine(
             .toSet()
 
         val resultLimit = limit.coerceIn(1, 50)
-        // Keep only the strongest matches in memory while the database streams
-        // bounded pages. This removes the old fixed 5,000-node recall ceiling.
+        // Keep only the strongest matches in memory. Without embeddings,
+        // use the SQLite FTS index so lexical recall avoids a full table scan.
         val best = PriorityQueue<RetrievedNode>(compareBy { it.score })
-        database.forEachNodePage(pageSize = 256) { node ->
-            val vector = node.embedding
-            val score = if (queryVector != null && vector != null &&
-                queryVector.size == vector.size) {
-                cosine(queryVector, vector)
-            } else {
-                // A changed embedding model/dimension must not hide otherwise
-                // searchable memories; fall back to lexical retrieval.
-                lexicalScore(node, terms)
-            }
+        fun consider(node: KnowledgeNode, score: Float) {
             if (score > 0f) {
                 best.add(RetrievedNode(node, score))
                 if (best.size > resultLimit) best.poll()
+            }
+        }
+        if (queryVector == null) {
+            database.lexicalCandidates(query, limit = 1000).forEach { node ->
+                consider(node, lexicalScore(node, terms))
+            }
+        } else {
+            // Semantic ranking still scans stored vectors. Nodes with absent or
+            // incompatible vectors retain lexical fallback until an ANN index
+            // is introduced.
+            database.forEachNodePage(pageSize = 256) { node ->
+                val vector = node.embedding
+                val score = if (vector != null && queryVector.size == vector.size) {
+                    cosine(queryVector, vector)
+                } else {
+                    lexicalScore(node, terms)
+                }
+                consider(node, score)
             }
         }
         return best.toList().sortedByDescending { it.score }
