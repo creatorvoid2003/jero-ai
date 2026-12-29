@@ -138,6 +138,25 @@ class VectorSearchIndexTest {
         assertTrue("Candidate cap was not respected", candidates.size <= 2000)
     }
 
+    @Test
+    fun candidateLimitIsAppliedAfterVoteRanking() {
+        val vectors = (0 until 80).associate { id ->
+            id.toString() to FloatArray(24) { index ->
+                kotlin.math.sin((id + 1) * (index + 3) * 0.17).toFloat()
+            }
+        }
+        val index = RandomProjectionVectorIndex()
+        vectors.forEach { (id, vector) -> index.upsert(id, vector) }
+
+        val query = vectors.getValue("37")
+        val one = index.candidates(query, limit = 1)
+        val repeated = index.candidates(query, limit = 1)
+
+        assertEquals(1, one.size)
+        assertEquals("37", one.single())
+        assertEquals(one, repeated)
+    }
+
     private fun cosineForTest(left: FloatArray, right: FloatArray): Double {
         var dot = 0.0
         var leftNorm = 0.0
