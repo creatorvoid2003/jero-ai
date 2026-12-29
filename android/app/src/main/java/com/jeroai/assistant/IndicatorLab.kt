@@ -78,6 +78,7 @@ fun IndicatorLab(context: Context) {
     var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.H1) }
     var selectedBarIndex by remember { mutableIntStateOf(-1) }
     var chartStartIndex by remember { mutableIntStateOf(0) }
+    var chartVisibleCount by remember { mutableIntStateOf(40) }
     var status by remember { mutableStateOf("Import a historical CSV with a 'close' column. Calculations run locally; no file is uploaded.") }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -109,7 +110,7 @@ fun IndicatorLab(context: Context) {
                     if (rows.size >= 2) {
                         timedCandles = rows
                         selectedTimeframe = ChartTimeframe.H1
-                        chartStartIndex = (rows.size - 80).coerceAtLeast(0)
+                        chartStartIndex = (aggregateCandles(rows, ChartTimeframe.H1).size - chartVisibleCount).coerceAtLeast(0)
                         selectedBarIndex = -1
                         status = "Loaded ${rows.size} timestamped OHLC candles. Choose a timeframe to aggregate locally."
                     } else {
@@ -154,22 +155,28 @@ fun IndicatorLab(context: Context) {
                 ChartTimeframe.entries.chunked(4).forEach { row ->
                     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { interval ->
-                            FilterChip(selected = selectedTimeframe == interval, onClick = { selectedTimeframe = interval; selectedBarIndex = -1; chartStartIndex = (aggregateCandles(timedCandles, interval).size - 80).coerceAtLeast(0) }, label = { Text(interval.name) })
+                            FilterChip(selected = selectedTimeframe == interval, onClick = { selectedTimeframe = interval; selectedBarIndex = -1; chartStartIndex = (aggregateCandles(timedCandles, interval).size - chartVisibleCount).coerceAtLeast(0) }, label = { Text(interval.name) })
                         }
                     }
                 }
                 Text("${timedCandles.size} source candles → ${aggregatedBars.size} ${selectedTimeframe.name} bars", color = Color(0xFF48D7C1), fontSize = 12.sp)
                 if (aggregatedBars.isNotEmpty()) {
-                    val maxChartStart = (aggregatedBars.size - 80).coerceAtLeast(0)
+                    Text("VISIBLE CANDLES", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(20, 40, 60, 80).forEach { count ->
+                            FilterChip(selected = chartVisibleCount == count, onClick = { chartVisibleCount = count; chartStartIndex = (aggregatedBars.size - count).coerceAtLeast(0); selectedBarIndex = -1 }, label = { Text("$count") })
+                        }
+                    }
+                    val maxChartStart = (aggregatedBars.size - chartVisibleCount).coerceAtLeast(0)
                     val effectiveChartStartIndex = chartStartIndex.coerceIn(0, maxChartStart)
-                    val visibleBars = aggregatedBars.drop(effectiveChartStartIndex).take(80)
+                    val visibleBars = aggregatedBars.drop(effectiveChartStartIndex).take(chartVisibleCount)
                     val chartMinimum = visibleBars.minOf { it.low }
                     val chartMaximum = visibleBars.maxOf { it.high }
                     Text("OHLC CANDLE CHART — BARS ${effectiveChartStartIndex + 1}–${effectiveChartStartIndex + visibleBars.size} OF ${aggregatedBars.size}", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     if (maxChartStart > 0) {
                         Text("HISTORICAL WINDOW", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Slider(value = effectiveChartStartIndex.toFloat(), onValueChange = { chartStartIndex = it.toInt(); selectedBarIndex = -1 }, valueRange = 0f..maxChartStart.toFloat(), steps = (maxChartStart - 1).coerceAtLeast(0).coerceAtMost(98))
-                        Text("Slide to browse earlier or later candles. Chart rendering is limited to 80 bars at a time.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+                        Text("Slide to browse earlier or later candles. Chart rendering is limited to 80 bars at a time; choose fewer bars for a closer view.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
                     }
                     Canvas(
                         Modifier.fillMaxWidth().height(190.dp).pointerInput(visibleBars.size) {
