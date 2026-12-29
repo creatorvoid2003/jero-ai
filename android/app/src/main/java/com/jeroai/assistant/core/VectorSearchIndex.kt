@@ -41,8 +41,10 @@ internal class RandomProjectionVectorIndex(
 
     @Synchronized
     override fun upsert(nodeId: String, vector: FloatArray) {
-        remove(nodeId)
+        // Reject invalid replacements before removing an existing entry. A
+        // malformed update must not silently erase the last valid vector.
         if (nodeId.isBlank() || vector.isEmpty() || vector.any { !it.isFinite() }) return
+        remove(nodeId)
         val keys = signatures(vector).mapIndexed { table, signature ->
             Bucket(table, signature)
         }
