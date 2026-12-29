@@ -45,22 +45,30 @@ fun PaperTradingLab(context: Context) {
         if (direction == "Long") (s < e && t > e) else (s > e && t < e)
     val rMultiple = if (valid) abs(t!! - e!!) / abs(e!! - s!!) else null
     val lines = records.lines().filter { it.isNotBlank() }.take(100)
-    val wins = lines.count { it.startsWith("Win|") }
-    val losses = lines.count { it.startsWith("Loss|") }
-    val breakeven = lines.count { it.startsWith("Break-even|") }
-    val realizedR = lines.mapNotNull { line -> line.split("|").lastOrNull()?.removeSuffix("R")?.toDoubleOrNull()?.takeIf { it.isFinite() } }
-    val totalR = realizedR.sum()
-    val expectancyR = if (realizedR.isNotEmpty()) realizedR.average() else 0.0
-    var cumulativeR = 0.0
-    var peakR = 0.0
-    var maxDrawdownR = 0.0
-    realizedR.reversed().forEach { value ->
-        cumulativeR += value
-        peakR = maxOf(peakR, cumulativeR)
-        maxDrawdownR = maxOf(maxDrawdownR, peakR - cumulativeR)
+    // New entries carry timestamps; legacy entries get stable chronological fallback times.
+    val journalRecords = lines.mapIndexedNotNull { index, line ->
+        val parts = line.split("|", limit = 6)
+        if (parts.size < 5) return@mapIndexedNotNull null
+        val parsedOutcome = when (parts[0]) {
+            "Win" -> PaperOutcome.WIN
+            "Loss" -> PaperOutcome.LOSS
+            "Break-even" -> PaperOutcome.BREAK_EVEN
+            else -> return@mapIndexedNotNull null
+        }
+        val result = parts[4].removeSuffix("R").toDoubleOrNull() ?: return@mapIndexedNotNull null
+        val timestamp = parts.getOrNull(5)?.toLongOrNull() ?: (lines.size - index).toLong() * 1000L
+        PaperTradeRecord(parts[1], parts[2], parts[3], parsedOutcome, result, timestamp)
+            .takeIf(::validatePaperTradeRecord)
     }
-    val closedCount = wins + losses + breakeven
-    val winRate = if (closedCount > 0) wins.toDouble() / closedCount * 100.0 else 0.0
+    val summary = summarizePaperJournal(journalRecords)
+    val wins = summary.wins
+    val losses = summary.losses
+    val breakeven = summary.breakEvens
+    val totalR = summary.totalR
+    val expectancyR = summary.averageR
+    val maxDrawdownR = summary.maxDrawdownR
+    val closedCount = summary.closedCount
+    val winRate = summary.winRatePercent
     val validRMultiple = rMultiple != null && rMultiple.isFinite() && rMultiple in 0.0..1000.0
     val actualR = actualRText.toDoubleOrNull()
     val validActualR = actualR != null && actualR.isFinite() && kotlin.math.abs(actualR) <= 1000.0 &&
@@ -109,7 +117,8 @@ fun PaperTradingLab(context: Context) {
                             symbol.trim().replace("|", "/"),
                             direction,
                             setup.trim().replace("|", "/").replace("\n", " "),
-                            String.format(Locale.US, "%.2fR", actualR)
+                            String.format(Locale.US, "%.2fR", actualR),
+                            System.currentTimeMillis().toString()
                         ).joinToString("|")
                         records = (listOf(line) + lines).take(100).joinToString("\n")
                         prefs.edit().putString("records", records).apply()
