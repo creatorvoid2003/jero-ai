@@ -161,14 +161,14 @@ fun IndicatorLab(context: Context) {
                 Text("${timedCandles.size} source candles → ${aggregatedBars.size} ${selectedTimeframe.name} bars", color = Color(0xFF48D7C1), fontSize = 12.sp)
                 if (aggregatedBars.isNotEmpty()) {
                     val maxChartStart = (aggregatedBars.size - 80).coerceAtLeast(0)
-                    chartStartIndex = chartStartIndex.coerceIn(0, maxChartStart)
-                    val visibleBars = aggregatedBars.drop(chartStartIndex).take(80)
+                    val effectiveChartStartIndex = chartStartIndex.coerceIn(0, maxChartStart)
+                    val visibleBars = aggregatedBars.drop(effectiveChartStartIndex).take(80)
                     val chartMinimum = visibleBars.minOf { it.low }
                     val chartMaximum = visibleBars.maxOf { it.high }
-                    Text("OHLC CANDLE CHART — BARS ${chartStartIndex + 1}–${chartStartIndex + visibleBars.size} OF ${aggregatedBars.size}", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("OHLC CANDLE CHART — BARS ${effectiveChartStartIndex + 1}–${effectiveChartStartIndex + visibleBars.size} OF ${aggregatedBars.size}", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     if (maxChartStart > 0) {
                         Text("HISTORICAL WINDOW", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Slider(value = chartStartIndex.toFloat(), onValueChange = { chartStartIndex = it.toInt(); selectedBarIndex = -1 }, valueRange = 0f..maxChartStart.toFloat(), steps = (maxChartStart - 1).coerceAtLeast(0).coerceAtMost(98))
+                        Slider(value = effectiveChartStartIndex.toFloat(), onValueChange = { chartStartIndex = it.toInt(); selectedBarIndex = -1 }, valueRange = 0f..maxChartStart.toFloat(), steps = (maxChartStart - 1).coerceAtLeast(0).coerceAtMost(98))
                         Text("Slide to browse earlier or later candles. Chart rendering is limited to 80 bars at a time.", color = Color(0xFF9BAFC4), fontSize = 10.sp)
                     }
                     Canvas(
