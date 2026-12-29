@@ -46,6 +46,27 @@ private fun DrawScope.drawIndicatorSeries(values: List<Double?>, minimum: Double
     drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
 }
 
+private fun DrawScope.drawCandlestickSeries(bars: List<TimedOhlcCandle>, minimum: Double, maximum: Double) {
+    if (bars.isEmpty() || maximum <= minimum) return
+    val range = maximum - minimum
+    val slot = size.width / bars.size
+    val bodyWidth = (slot * 0.62f).coerceAtLeast(1.5f)
+    bars.forEachIndexed { index, candle ->
+        val x = slot * (index + 0.5f)
+        fun y(price: Double): Float = size.height - ((price - minimum) / range).toFloat().coerceIn(0f, 1f) * size.height
+        val highY = y(candle.high)
+        val lowY = y(candle.low)
+        val openY = y(candle.open)
+        val closeY = y(candle.close)
+        val rising = candle.close >= candle.open
+        val candleColor = if (rising) Color(0xFF48D7C1) else Color(0xFFFF8A80)
+        drawLine(candleColor, androidx.compose.ui.geometry.Offset(x, highY), androidx.compose.ui.geometry.Offset(x, lowY), strokeWidth = 1.dp.toPx())
+        val top = minOf(openY, closeY)
+        val bodyHeight = (kotlin.math.abs(closeY - openY)).coerceAtLeast(1.dp.toPx())
+        drawRect(candleColor, topLeft = androidx.compose.ui.geometry.Offset(x - bodyWidth / 2f, top), size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight))
+    }
+}
+
 @Composable
 fun IndicatorLab(context: Context) {
     var candles by remember { mutableStateOf<List<OhlcCandle>>(emptyList()) }
@@ -131,6 +152,22 @@ fun IndicatorLab(context: Context) {
                     }
                 }
                 Text("${timedCandles.size} source candles → ${aggregatedBars.size} ${selectedTimeframe.name} bars", color = Color(0xFF48D7C1), fontSize = 12.sp)
+                if (aggregatedBars.isNotEmpty()) {
+                    val visibleBars = aggregatedBars.takeLast(80)
+                    val chartMinimum = visibleBars.minOf { it.low }
+                    val chartMaximum = visibleBars.maxOf { it.high }
+                    Text("OHLC CANDLE CHART — LAST ${visibleBars.size} BARS", color = Color(0xFF9BAFC4), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                        for (line in 1..3) {
+                            val y = size.height * line / 4f
+                            drawLine(Color(0xFF334155), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        }
+                        val paddedRange = (chartMaximum - chartMinimum).takeIf { it > 0.0 } ?: 1.0
+                        val padding = paddedRange * 0.04
+                        drawCandlestickSeries(visibleBars, chartMinimum - padding, chartMaximum + padding)
+                    }
+                    Text("Teal: close ≥ open • Coral: close < open", color = Color(0xFF9BAFC4), fontSize = 10.sp)
+                }
                 aggregatedBars.takeLast(8).forEach { bar ->
                     Text("${java.time.Instant.ofEpochSecond(bar.timestampSeconds)}  O ${bar.open}  H ${bar.high}  L ${bar.low}  C ${bar.close}", color = Color.White, fontSize = 10.sp)
                 }
