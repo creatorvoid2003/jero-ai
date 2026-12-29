@@ -2,6 +2,7 @@ package com.jeroai.assistant.core
 
 import android.content.Context
 import java.util.UUID
+import java.util.PriorityQueue
 import kotlin.math.sqrt
 
 /**
@@ -90,7 +91,11 @@ class NeuralCoreEngine(
             .filter { it.length > 1 }
             .toSet()
 
-        return database.all().mapNotNull { node ->
+        val resultLimit = limit.coerceIn(1, 50)
+        // Keep only the strongest matches in memory while the database streams
+        // bounded pages. This removes the old fixed 5,000-node recall ceiling.
+        val best = PriorityQueue<RetrievedNode>(compareBy { it.score })
+        database.forEachNodePage(pageSize = 256) { node ->
             val vector = node.embedding
             val score = if (queryVector != null && vector != null &&
                 queryVector.size == vector.size) {
@@ -100,9 +105,12 @@ class NeuralCoreEngine(
                 // searchable memories; fall back to lexical retrieval.
                 lexicalScore(node, terms)
             }
-            if (score > 0f) RetrievedNode(node, score) else null
-        }.sortedByDescending { it.score }
-            .take(limit.coerceIn(1, 50))
+            if (score > 0f) {
+                best.add(RetrievedNode(node, score))
+                if (best.size > resultLimit) best.poll()
+            }
+        }
+        return best.toList().sortedByDescending { it.score }
     }
 
     fun answer(prompt: String): String? {
