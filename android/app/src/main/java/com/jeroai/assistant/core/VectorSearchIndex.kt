@@ -66,7 +66,15 @@ internal class RandomProjectionVectorIndex(
         if (query.isEmpty() || query.any { !it.isFinite() } || limit <= 0) return emptyList()
         val found = LinkedHashSet<String>()
         signatures(query).forEachIndexed { table, signature ->
+            // Probe the exact bucket plus every one-bit neighbour. A small
+            // angular change can flip one projection sign; neighbouring-bucket
+            // probes recover those candidates without scanning the full index.
             buckets[Bucket(table, signature)]?.let(found::addAll)
+            for (bit in 0 until bitsPerTable) {
+                val neighbouringSignature = signature xor (1L shl bit)
+                buckets[Bucket(table, neighbouringSignature)]?.let(found::addAll)
+                if (found.size >= limit.coerceAtMost(10000)) break
+            }
         }
         return found.asSequence()
             .filter { nodeDimensions[it] == query.size }
